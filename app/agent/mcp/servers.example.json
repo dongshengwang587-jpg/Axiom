@@ -1,0 +1,27 @@
+{
+  "servers": [
+    {
+      "id": "local_test",
+      "transport": "stdio",
+      "enabled": false,
+      "command": "D:/Pycharm/miniconda3/envs/exp_monitor_agent/python.exe",
+      "args": ["-B", "D:/Pycharm/TrainPilot/tests/mcp_fixture_server.py"],
+      "cwd": "D:/Pycharm/TrainPilot",
+      "allowed_tools": ["echo"],
+      "tool_permissions": {"echo": "read_only"},
+      "roles": ["main_task_tools_names"]
+    },
+    {
+      "id": "remote_service",
+      "transport": "streamable_http",
+      "enabled": false,
+      "required": false,
+      "url": "https://your-server.example/mcp",
+      "headers_from_env": {"Authorization": "REMOTE_MCP_AUTHORIZATION"},
+      "connect_timeout": 15,
+      "request_timeout": 60,
+      "allowed_tools": [],
+      "roles": ["main_task_tools_names"]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: training_agent
+      POSTGRES_USER: training_agent
+      POSTGRES_PASSWORD: training_agent
+    ports:
+      - "5432:5432"
+    volumes:
+      - training_agent_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U training_agent"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  training_agent_pg:
