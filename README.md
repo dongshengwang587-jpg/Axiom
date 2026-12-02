@@ -1,351 +1,427 @@
 # TrainPilot
 
-TrainPilot 是一个面向本地模型训练任务的 Agent 开发原型。它通过 Textual 终端界面接收自然语言请求，结合会话上下文、长期记忆和工具调用，管理工作区、文件与实验记录，并尝试修复执行失败的任务。
+TrainPilot 是面向模型训练实验的 Python Agent 原型。它通过终端界面或 Web API 接收问题，结合会话记录、长期记忆与工具调用处理工作区、文件、实验记录和执行故障。
 
-项目的 Python 发行包名为 `training-agent`，当前版本为 `0.1.0`。主要入口是 [scripts/run_tui.py](scripts/run_tui.py)，目前没有 FastAPI HTTP 服务或 MCP 服务入口。
+当前发行包名为 `training-agent`，版本为 `0.1.0`，Python 导入包为 `app`。统一入口是 [app/main.py](app/main.py)，支持 `tui` 和 `web` 两个子命令。
 
-## 当前能力
+## 当前功能与范围
 
-| 方向 | 当前实现 |
+| 模块 | 当前实现 |
 |---|---|
-| 会话交互 | 新建、切换与恢复历史会话；保存会话草稿；显示请求处理状态 |
-| 工作区 | 为会话创建工作目录，查询工作区，提供删除工作区工具 |
-| 文件操作 | 读取文本、追加写入、复制文件、解压 ZIP、查询上传记录和目录结构 |
-| 实验记录 | 创建实验，按状态列出实验，查询实验状态 |
-| 环境检查 | 查询 Conda 环境及已安装依赖，筛选满足显存条件的 NVIDIA GPU |
-| 命令执行 | 在会话工作区内指定工作目录运行命令，返回退出码、输出和超时状态 |
-| 任务修复 | 基于执行记录生成修复任务，通过修复树组织执行、重试、替换和目标验证 |
-| 长期记忆 | SQLite 持久化、BM25 与向量检索的 RRF 融合、记忆决策和后台向量同步 |
-| 人工审批 | 已有审批服务与 TUI 审批页面；训练控制工具的接入仍需补齐 |
+| 交互入口 | Textual TUI；FastAPI Web API；Web 以 POST 提交任务，以 SSE 接收工具、审批及最终结果事件 |
+| Agent | 上下文构建、工具选择、Reasoner / Action 循环、最终 JSON 校验与独立格式修复 |
+| 工具 | 工作区、文件、实验记录、Conda / GPU 查询、训练命令、网页搜索、修复管理和沙箱工具 |
+| 人工审批 | `control` 工具执行前请求批准；审批参数快照、执行认领与状态持久化；TUI / Web 接入 |
+| 执行记录 | 工具调用状态写入 SQLite，并发布 `tool_call_updated` 事件 |
+| 修复任务 | 每次调用建立独立修复树，组织生成、执行、重试、替换与目标判断 |
+| 记忆 | SQLite、Embedding、Pinecone 向量检索、BM25、RRF 融合与后台同步重试 |
+| MCP | 作为客户端连接外部 `stdio` / `streamable_http` Server，发现并注册远程工具 |
+| 沙箱 | 按会话管理沙箱，支持 Docker / Linux bubblewrap 后端；具体平台限制见下文 |
 
-“工具已注册”表示 Agent 能获取其 schema，不代表相关外部服务已配置或整条业务流程已经验证完成。训练控制、自动监控等接入状态见[当前限制](#当前限制)。
+当前仍是开发原型。工具已注册不代表相关外部环境已准备好，也不代表训练监控、停止恢复和修复效果已经形成完整闭环。
 
-## 运行环境
+## 架构
 
-- Python 3.11 或更高版本。
-- 支持交互式终端的运行环境。TUI 模块还会导入 `tkinter`；文件选择窗口需要桌面环境。
-- 可用的对话模型服务，需支持当前 Provider 使用的工具调用和 JSON 结构化输出。
-- 可用的 Embedding 服务及 Pinecone 凭据。当前启动过程会直接初始化这两个客户端，尚未提供完整的无凭据离线启动模式。
-- Conda 工具需要 `conda` 命令可用；GPU 查询需要 NVIDIA 驱动和 NVML Python 绑定。
-- 数据存储使用 SQLite，无需启动额外数据库服务。
+![TrainPilot 系统架构：交互入口、Agent 主流程、工具审批、执行后端与持久化](docs/images/architecture.png)
 
-## 开发环境配置
+[查看高清 PNG](docs/images/architecture.png) · [查看可缩放 SVG](docs/images/architecture.svg)
 
-以下命令均在项目根目录执行。
+<details>
+<summary>查看架构关系源码（Mermaid）</summary>
 
-### 1. 创建并激活环境
+```mermaid
+flowchart TB
+    subgraph Entry[交互层]
+        TUI[Textual TUI]
+        Browser[独立 Web 前端]
+        API[FastAPI 路由]
+        Web[WebChatService]
+        Browser -->|HTTP POST / SSE GET| API
+        API --> Web
+    end
 
-```bash
-python -m venv .venv
+    subgraph Runtime[Agent 运行时]
+        Bus[MessageBus：inbound / outbound]
+        Loop[AgentConsumeLoop]
+        Context[MainTaskContextBuilder]
+        Select[ToolSection]
+        Executor[AgentExecutor]
+        Reasoner[Reasoner]
+        Action[Action]
+        Format[ResponseFormatRepairer]
+        Provider[OpenAIProvider]
+        Bus -->|消费请求| Loop
+        Loop --> Context
+        Loop --> Select
+        Loop --> Executor
+        Executor --> Reasoner --> Provider
+        Executor --> Action
+        Loop -->|校验最终回复| Format --> Provider
+        Loop -->|发布最终结果| Bus
+    end
+
+    subgraph Tools[工具与扩展]
+        Registry[ToolRegistry]
+        Approval[ApprovalService]
+        Activity[ToolActivityService]
+        Builtin[内置工具]
+        Repair[RepairOrchestrator / 修复树]
+        Sandbox[SandboxToolManager]
+        MCP[MCPClientManager / 远程工具]
+        Action --> Registry
+        Registry -->|control 调用先审批| Approval
+        Registry --> Activity
+        Registry --> Builtin
+        Registry --> MCP
+        Builtin --> Repair
+        Repair -->|复用执行器| Executor
+        Builtin --> Sandbox
+    end
+
+    subgraph Storage[记忆与持久化]
+        Memory[MemoryService：BM25 + 向量检索 + RRF]
+        SQLite[(SQLite / StoreRuntime)]
+        Embedding[Embedding 服务]
+        Pinecone[(Pinecone)]
+        Context --> Memory
+        Memory --> SQLite
+        Memory --> Embedding
+        Memory --> Pinecone
+    end
+
+    TUI <-->|channel=tui| Bus
+    Web <-->|channel=web / run_id| Bus
+    Web -->|会话和消息| SQLite
+    Approval --> SQLite
+    Activity --> SQLite
+    Approval -->|审批事件| Bus
+    Activity -->|调用状态事件| Bus
 ```
+
+</details>
+
+两种入口都通过 [create_app()](app/agent/bootstrap/__init__.py) 组装对象：
+
+1. `build_infra()`：加载配置，创建本地目录，初始化 SQLite、对话模型、Embedding 和 Pinecone 客户端。
+2. `build_domain()`：创建业务服务、记忆与上下文、工具注册表、格式修复器、沙箱管理器和 MCP 客户端；构建 BM25 索引并尝试初始化 Pinecone Index；加载插件、连接配置的 MCP Server。
+3. `build_app()`：组装 AgentExecutor、修复管理器工厂、审批和工具记录服务、消息总线及记忆同步 Worker。
+4. `AppRuntime.start()`：启动 `agent-worker`、`message-bus-dispatch`、`cache-bus`、`memory-sync-worker` 四个后台任务。退出时通过异步上下文依次关闭运行时、领域资源和基础设施连接。
+
+Web 在 FastAPI lifespan 中启动运行时；TUI 在界面挂载时启动。分别运行两个入口会建立两个独立运行时，内存总线和进行中的任务不会跨进程共享。
+
+## 安装
+
+### 环境要求
+
+- Python **3.11+**；当前验证环境为 Python **3.11.15**。后续 Python 版本未逐一验证。
+- 对话模型服务：支持 OpenAI Chat Completions 兼容接口、工具调用以及项目使用的 JSON 输出参数。
+- Embedding 服务和 Pinecone 凭据。当前启动链会初始化这些客户端，没有完整的无凭据离线模式。
+- 使用 Conda 工具时，`conda` 必须在 `PATH` 中；查询 GPU 需要 NVIDIA 驱动 / NVML。没有 GPU 不影响仅导入工具，但 GPU 查询本身可能失败。
+- TUI 会导入 `tkinter`；Linux 环境可能需要额外安装发行版的 Tk 包，打开文件选择器还需要图形环境。
+- 当前持久化使用 SQLite，**无需 PostgreSQL**。仓库的 `docker-compose.yml` 仅定义 PostgreSQL 容器，不是本应用的一键部署文件。
+
+以下后端命令均在 **TrainPilot 项目根目录** 执行，并使用同一个 Python 环境。
+
+### 创建环境并安装
 
 Windows PowerShell：
 
 ```powershell
-.venv\Scripts\Activate.ps1
-```
-
-macOS / Linux：
-
-```bash
-source .venv/bin/activate
-```
-
-也可以使用已有的 Python 3.11+ Conda 环境。安装依赖与启动应用时，应使用同一个解释器。
-
-### 2. 安装项目和依赖
-
-```bash
+cd D:\Pycharm\TrainPilot
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
+python -m pip check
 ```
 
-Editable 安装会注册 `training_agent.plugins` entry point。仅安装 `requirements.txt` 不会注册项目插件。
-
-当前 [pyproject.toml](pyproject.toml) 和 [requirements.txt](requirements.txt) 尚未声明全部运行依赖，需要额外安装源码直接使用的 `aiosqlite`、`aiofiles` 和 `pinecone`。下列版本取自当前开发环境：
+Linux / macOS：
 
 ```bash
-python -m pip install aiosqlite==0.22.1 aiofiles==25.1.0 pinecone==9.1.0
+cd /path/to/TrainPilot
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python -m pip check
 ```
 
-使用 GPU 查询工具时，额外安装 NVML Python 绑定，其导入名为 `pynvml`：
+也可直接使用已有的 Python 3.11+ Conda 环境，例如先执行 `conda activate exp_monitor_agent`，再安装项目。仅运行应用时可以用 `python -m pip install -e .`，不安装 `dev` 工具。
+
+安装会注册 `trainpilot` 命令和 `training_agent.plugins` 插件入口；仅把源码加入 `PYTHONPATH` 不能代替安装。依赖以 [pyproject.toml](pyproject.toml) 为准，现有 `requirements.txt` 是尚未同步的旧清单，不作为当前安装入口。版本范围不是锁文件；PyTorch 等实验依赖应安装在实际执行训练脚本的环境中。
+
+### 配置 `.env`
+
+Windows PowerShell：
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# 编辑 .env，替换所有 replace-with-* 和 .example 占位值。
+$env:AGENT_ENV_FILE = (Resolve-Path .env).Path
+```
+
+Linux / macOS：
 
 ```bash
-python -m pip install nvidia-ml-py==13.610.43
+test -f .env || cp .env.example .env
+# 编辑 .env，替换所有 replace-with-* 和 .example 占位值。
+export AGENT_ENV_FILE="$PWD/.env"
 ```
 
-训练脚本需要的 PyTorch、数据处理库等依赖，应安装在实际执行该脚本的环境中。
+配置来源见 [app/agent/config.py](app/agent/config.py) 和 [.env.example](.env.example)：
 
-### 3. 配置环境变量
-
-在项目根目录创建或更新 `.env`，将占位值替换为实际服务配置：
-
-```env
-# 对话模型
-OPENAI_API_KEY=your-chat-api-key
-BASE_URL=https://your-chat-provider.example/v1
-MODEL=your-tool-calling-model
-MAX_ITERATIONS=8
-
-# Reasoner 的应用层重试配置
-LLM_MAX_RETRIES=2
-LLM_RETRY_BASE_DELAY_SECONDS=1
-LLM_RETRY_MAX_DELAY_SECONDS=8
-
-# Embedding
-ZHIPUAI_API_KEY=your-embedding-api-key
-EMBEDDING_URL=https://your-embedding-provider.example/v1
-EMBEDDING_MODEL=your-embedding-model
-DIMENSION=1024
-
-# Pinecone
-PINECONE_API_KEY=your-pinecone-api-key
-
-# 本地存储
-SQL_ROOT=./training_agent.db
-LOG_DIR=./logs
-```
-
-配置定义见 [app/config.py](app/config.py)：
-
-- `BASE_URL` 留空或省略时使用 SDK 默认地址；使用其他兼容服务时填写其地址。
-- `ZHIPUAI_API_KEY` 是当前 Embedding 配置字段的名称，实际客户端使用 `EMBEDDING_URL` 对应的兼容接口。
-- `SQL_ROOT` 是 SQLite 文件路径，不是 `sqlite:///` 或 PostgreSQL 连接 URL。未指定时使用当前工作目录下的 `training_agent.db`；自定义路径的父目录需要预先存在。
-- 配置值优先级为：显式初始化参数 > `.env` > 系统环境变量 > 默认值。配置由 `get_settings()` 缓存，修改文件后需重启应用或调用 `clear_settings_cache()`。
-- `AGENT_ENV_FILE` 可指定其他配置文件；指定文件不存在时，会继续查找项目根目录和当前工作目录的 `.env`。
-
-仓库中的 [.env.example](.env.example) 仍有旧配置，请按以下对应关系更新：
-
-| 旧字段 | 当前字段 |
+| 配置组 | 字段与当前行为 |
 |---|---|
-| `OPENAI_MODEL` | `MODEL` |
-| `MAX_AGENT_ITERATIONS` | `MAX_ITERATIONS` |
-| `DATABASE_URL` | `SQL_ROOT`，值改为数据库文件路径 |
+| 对话模型 | `OPENAI_API_KEY`、`BASE_URL`、`MODEL`；模型名称和 Key 必须属于对应服务 |
+| 主任务 | `MAX_ITERATIONS` 限制 Agent 推理轮数；`AGENT_MAX_CONCURRENT_RUNS` 默认 8，同会话串行、不同会话有限并发 |
+| 重试与审批 | `LLM_MAX_RETRIES`、`LLM_RETRY_BASE_DELAY_SECONDS`、`LLM_RETRY_MAX_DELAY_SECONDS`；`APPROVAL_TIMEOUT_SECONDS` 默认 300 秒。重试总次数限制存在的问题见“当前限制” |
+| Embedding | 必须设置 `EMBEDDING_MODEL_CHOICE=zhipu`；配置 `ZHIPUAI_API_KEY`、`ZHIPU_EMBEDDING_URL`、`ZHIPU_EMBEDDING_MODEL`。该客户端底层仍使用 OpenAI SDK，服务必须支持传入 `dimensions` |
+| 向量库 | `PINECONE_API_KEY`、`INDEX_NAME`、`NAMESPACE`、`DIMENSION`、`CLOUD`、`REGION`；示例使用 `memo` / `memory` / 1024 |
+| SQLite | `SQL_DIR=./data/` 对应 `./data/training_agent.db`。当前是字符串拼接，**目录末尾必须保留 `/`**，不要填写数据库 URL 或完整文件名 |
+| 文件与日志 | `WORKSPACE_DIR=./workspace`、`LOG_DIR=./logs`；会话工作区位于 `<WORKSPACE_DIR>/<conversation_id>/<workspace_name>/` |
+| 沙箱 | `BACKEND`、`IMAGE`、`CPU_LIMIT`、`MEMORY_LIMIT`、`NETWORK_ENABLED`、`WRITABLE_CACHE_MOUNTS` 已传入沙箱配置；平台要求见下文 |
+| 可选 MCP | 设置 `MCP_CONFIG_FILE` 指向已有 JSON 文件；不使用时省略此字段，不要填空字符串 |
 
-旧模板中“未配置 API Key 也可完整演示”的说明不适用于当前启动流程。
+启动时 `MemoryService.init_service()` 会检查 Pinecone Index，不存在时尝试创建；不会自动迁移已有索引维度。`DIMENSION`、实际 Embedding 输出、已有索引维度必须一致。创建失败时当前实现可能只返回失败字符串，因此“服务启动成功”不等于向量检索已可用，需结合日志检查。
 
-### 4. 准备向量索引
+配置优先级为：**Settings 显式参数 > `.env` > 系统环境变量 > 默认值**。查找顺序为 `AGENT_ENV_FILE` 指定的已有文件、`app/.env`、当前工作目录的 `.env`；当前代码的路径推导实际指向 `app/`，因此建议显式设置 `AGENT_ENV_FILE`。`get_settings()` 有缓存，修改配置后重启进程。
 
-当前记忆链路使用 Pinecone Index `memo` 和 namespace `memory`。正常使用前，需要准备好可访问的索引；应用启动时不会自动调用创建索引的方法。
+模板末尾列出了预留字段。`API_PREFIX`、`MAX_TOKENS`、`LLM_TIMEOUT_SECONDS`、`MAX_RECENT_MESSAGES`、`ENABLE_WEB_SEARCH`、`TOTAL_WORKSPACE` 等目前未控制对应主链路行为，不能仅靠修改它们切换接口前缀、请求超时或关闭搜索。
 
-当前 `MainTaskContextBuilder` 的检索维度默认是 `1024`，组装时尚未从 `Settings.dimension` 注入。因此，上述示例使用 `DIMENSION=1024`，Embedding 输出与 Pinecone Index 维度也需一致。切换到其他维度时，需要同步调整主上下文构建器的配置接入。
+## 启动
 
-检索阶段已实现向量检索与 BM25 各自的异常处理，但这不代表缺少客户端凭据时仍能完成应用初始化。
+### Web 后端
 
-### 5. 启动 TUI
-
-```bash
-python scripts/run_tui.py
+```powershell
+python -m app.main web --host 127.0.0.1 --port 8000
 ```
 
-进入界面后，点击“新建对话”，输入请求并按 `Enter` 或点击“发送”。左侧列表可切换会话，页面选择器提供“对话”“审批”和“异常”三个视图。
+开发时自动重载：
 
-可从以下请求开始：
-
-```text
-为当前会话创建名为 experiment_001 的工作区。
-查询当前会话的工作区路径。
-列出当前机器上的 Conda 环境。
-查询 exp_monitor_agent 环境中已安装的软件包。
-列出当前保存的实验记录。
+```powershell
+python -m app.main web --host 127.0.0.1 --port 8000 --reload
 ```
 
-文件操作应先创建工作区，再提供实际存在的文件路径。例如，请 Agent 使用 `Upload_file` 将本地脚本或 ZIP 复制到工作区，再读取其中的代码。
+也可直接使用实际 ASGI 导入路径：
 
-当前 TUI 的“上传”按钮只打开文件选择窗口并显示所选路径，尚未调用文件上传服务；实际复制与解压由 Agent 工具完成。
+```powershell
+python -m uvicorn app.backend.web.main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-## 运行流程
+启动后访问 [Swagger UI](http://127.0.0.1:8000/docs) 或 [OpenAPI JSON](http://127.0.0.1:8000/openapi.json)。后端未提供 `/` 首页或 `/health` 路由，根路径返回 404 不代表启动失败。终端显示 `Application startup complete` 才表示 lifespan 已执行完毕。
+
+当前使用单进程内存消息总线、审批等待器和 SSE 缓冲区，先按**单 worker**运行；不要直接增加 `--workers`。`--reload` 重启会丢失内存中的在途任务和事件缓冲。运行中的服务用 `Ctrl+C` 退出。
+
+### TUI
+
+```powershell
+python -m app.main tui
+```
+
+安装后也可使用等价命令：
+
+```powershell
+trainpilot --help
+trainpilot tui
+trainpilot web --host 127.0.0.1 --port 8000
+```
+
+这些命令是启动方式的选项，不需要依次执行。旧命令 `python scripts/run_tui.py` 已不适用；当前 TUI 启动协程位于 `app/backend/tui/scripts/run_tui.py`，由统一入口调用。
+
+### 独立 Web 前端
+
+此仓库**不包含前端源码，也不会由 FastAPI 自动托管前端页面**。当前本地配套前端位于 `D:\Pycharm\Web`，使用 Vite、Marked、DOMPurify。只有已取得该独立目录时，才在另一个终端运行：
+
+```powershell
+cd D:\Pycharm\Web
+npm ci
+npm run dev
+```
+
+其 `package.json` 要求 Node.js `>=20.19.0`。当前开发地址为 [http://127.0.0.1:5173](http://127.0.0.1:5173)，Vite 将 `/conversations` 代理到 `http://127.0.0.1:8000`；后端端口变化时同步修改该前端的 `vite.config.js`。
+
+下载本后端仓库不会获得 `D:\Pycharm\Web`。未安装前端时可以先使用 `/docs` 检查 API。生产静态托管、反向代理和跨域配置尚未包含在本仓库中。
+
+## Web API 与 SSE
+
+当前真实会话前缀为 **`/conversations/v1/conversations`**，来源是路由模块的前缀与路径拼接，不是 `Settings.api_prefix`。
+
+| 方法 | 路径（相对于上述前缀） | 用途 |
+|---|---|---|
+| POST | 空路径 | 创建会话，JSON `{"title":"新对话"}`，返回 201 |
+| GET | 空路径 | 查询最近会话，过滤无消息记录的会话 |
+| GET | `/{conversation_id}/messages` | 查询历史消息 |
+| POST | `/{conversation_id}/messages` | JSON `{"question":"你的问题"}`，入队后返回 202、`run_id`、`status` 和 `events_url` |
+| GET | `/{conversation_id}/runs/{run_id}/events` | SSE 接收该次运行的事件 |
+| GET | `/{conversation_id}/tool-calls` | 查询工具执行记录及仍活跃的运行 |
+| GET | `/{conversation_id}/approvals` | 查询待审批操作 |
+| POST | `/{conversation_id}/runs/{run_id}/approvals/{approval_id}/decision` | JSON `{"decision":"approved"}` 或 `{"decision":"rejected"}` |
 
 ```mermaid
-flowchart TD
-    TUI[TrainingAgentTUI] --> Inbound[MessageBus inbound]
-    Inbound --> Loop[AgentConsumeLoop]
-    Loop --> Context[MainTaskContextBuilder]
-    Context --> Memory[MemoryService]
-    Loop --> Executor[AgentExecutor]
-    Executor --> Reasoner[Reasoner / LLM Provider]
-    Executor --> Action[Action / ToolRegistry]
-    Action --> Tools[工作区、文件、实验和环境工具]
-    Action --> Repair[RepairOrchestrator]
-    Loop --> Outbound[MessageBus outbound]
-    Outbound --> TUI
-    Loop --> Decision[MemoryDecisionHandler]
-    Decision --> Cache[CacheBus]
-    Cache --> Memory
+sequenceDiagram
+    participant UI as Web 前端
+    participant API as FastAPI / WebChatService
+    participant DB as SQLite
+    participant Agent as MessageBus / Agent
+    UI->>API: POST 会话 messages（question）
+    API->>DB: 保存用户消息
+    API->>Agent: 发布 InboundMessage（channel、conversation_id、run_id）
+    API-->>UI: 202（run_id、events_url）
+    UI->>API: GET events_url，建立 SSE
+    Agent-->>API: 工具调用 / 审批事件
+    API-->>UI: tool_call_updated / approval_requested
+    opt 工具需要人工批准
+        UI->>API: POST decision
+        API->>DB: 更新审批状态
+        API-->>Agent: 唤醒对应审批等待器
+        API-->>UI: approval_resolved
+    end
+    Agent-->>API: 最终 OutboundMessage
+    API->>DB: 保存 assistant 消息
+    API-->>UI: run_completed / run_failed / run_cancelled
+    Note over UI,API: 终态事件后结束该次 SSE 响应
 ```
 
-[create_app()](app/bootstrap/__init__.py) 按顺序组装三层对象：
+SSE 每 15 秒等待超时发送一次注释心跳，支持 `Last-Event-ID` 在当前内存缓冲中重放。终态缓冲保留约 10 分钟，历史聊天记录保存在 SQLite；进程重启后不会从数据库恢复同一个 SSE 流。SSE 断开连接本身不会取消 Agent 任务。
 
-1. `build_infra()`：读取配置、初始化 SQLite Store、创建消息总线和 LLM Provider。
-2. `build_domain()`：构建业务服务、记忆与上下文服务，通过 entry points 加载工具插件。
-3. `build_app()`：组装 `Reasoner`、`Action`、`AgentExecutor`、修复管理器工厂和 `AgentConsumeLoop`。
+当前推送的是**事件和最终回复**，不是逐 token 输出；`OpenAIProvider.chat_stream()` 尚未实现。总线先按 `channel` 分发，Web 再按 `run_id` 与 `conversation_id` 匹配，TUI 消息不会自动广播给 Web。
 
-TUI 挂载时调用 `AppRuntime.start()`，当前启动四个后台任务：
+## 工具、审批与扩展
 
-| 任务 | 职责 |
-|---|---|
-| `agent-worker` | 消费用户请求，执行 Agent 循环并进行记忆决策 |
-| `message-bus-dispatch` | 将出站消息分发到 TUI 等订阅者 |
-| `cache-bus` | 处理记忆新增与删除事件 |
-| `memory-sync-worker` | 重试待同步或同步失败的向量记录，轮询间隔为 60 秒 |
-
-TUI 卸载时调用 `AppRuntime.close()`，停止上述任务并关闭 Provider 和 Store。当前启动流程没有组装训练监控与训练结果分析 Worker，也未将 `TaskRouter` 接入主请求链路。
-
-## 工具与插件
-
-内置插件在 [pyproject.toml](pyproject.toml) 中注册：
+插件通过安装元数据加载，内置入口为：
 
 ```toml
 [project.entry-points."training_agent.plugins"]
-builtin_tools = "app.plugin.builtin:create_builtin_plugin"
+builtin_tools = "app.agent.plugin.builtin:create_builtin_plugin"
 ```
 
-[app/plugin/builtin.py](app/plugin/builtin.py) 聚合以下 20 个工具。工具名称区分大小写：
+[builtin.py](app/agent/plugin/builtin.py) 当前注册 24 个工具；[ToolSection](app/agent/tools/tool_section.py) 决定每种任务能看到哪些工具，名称区分大小写：
 
-| 类别 | Tool | 当前行为 |
-|---|---|---|
-| 实验 | `create_experiment` | 保存实验名称和配置 |
-| 实验 | `list_experiments` | 按状态和数量限制查询实验 |
-| 实验 | `get_training_status` | 查询实验状态 |
-| 工作区 | `create_workspace` | 为当前会话创建工作目录及 `log` 子目录 |
-| 工作区 | `list_workspaces` | 查询工作区记录 |
-| 工作区 | `get_current_workspace` | 查询当前会话工作区的绝对路径 |
-| 工作区 | `delete_current_workspace` | 删除工作区目录及关联记录 |
-| 文件 | `Read_file` | 读取工作区内的文本文件；目录会递归读取 |
-| 文件 | `Write_file` | 追加写入 UTF-8 文本，必要时创建文件和父目录 |
-| 文件 | `Upload_file` | 复制文件到工作区，ZIP 会解压并记录上传状态 |
-| 文件 | `Upload_status_query_tool` | 查询上传记录状态 |
-| 文件 | `Upload_path_query` | 查询上传记录的存储路径 |
-| 文件 | `get_directory_tree` | 查询传入目录的结构 |
-| 环境 | `list_gpus_with_sufficient_memory` | 返回剩余显存至少 16000 MiB 的 NVML 设备索引；当前阈值写在代码中 |
-| 环境 | `list_conda_environments` | 查询当前 Conda 安装识别的环境 |
-| 环境 | `list_conda_packages` | 查询指定 Conda 环境的软件包 |
-| 训练 | `start_training_in_conda` | 已注册为 `control`；审批接入未完成，当前无法经主工具链执行 |
-| 命令 | `run_command` | 在指定工作目录与可选 Conda 环境中执行参数数组形式的命令 |
-| 修复 | `repair_manager_tool` | 根据失败任务、目标、环境和运行记录启动修复流程 |
-| 修复 | `begin_verification` | 将当前修复上下文切换到目标验证阶段，本身不执行验证 |
-
-新增工具需实现 `Tool` 的名称、描述、参数 schema 和 `execute()`，并通过工具工厂加入内置插件或单独的 `Plugin`。插件加载或注册失败会记录日志，因此排查工具缺失时应先检查启动日志与安装后的 entry points。
-
-### 命令执行约定
-
-`run_command` 接收以下参数：
-
-| 参数 | 说明 |
+| 类别 | 工具名称 |
 |---|---|
-| `command` | 非空参数数组，第一项为程序名或解释器绝对路径 |
-| `cwd` | 当前会话工作区内已存在目录的绝对路径 |
-| `conda_env_name` | 可选，使用已存在的 Conda 环境 |
-| `timeout_seconds` | 默认 120 秒，范围 1–600 秒 |
+| 实验 | `create_experiment`、`list_experiments`、`get_training_status` |
+| 文件 | `Read_file`、`write_file`、`Upload_file`、`Upload_status_query_tool`、`Upload_path_query`、`get_directory_tree` |
+| 工作区 | `create_workspace`、`list_workspaces`、`get_current_workspace`、`delete_current_workspace` |
+| 环境与训练 | `list_gpus_with_sufficient_memory`、`list_conda_environments`、`list_conda_packages`、`start_training_in_conda`、`begin_verification` |
+| 修复 | `repair_manager_tool` |
+| 搜索 | `web_search`（请求代码中配置的 Exa MCP 地址） |
+| 沙箱 | `CreateSandbox`、`DeleteSandbox`、`SandboxStatus`、`run_sandbox_command` |
 
-工具直接创建子进程，不自动解析管道、重定向或 `&&`。指定 Conda 环境时使用 `conda run`；此工具优先读取 `CONDA_EXE`，再从 `PATH` 查找 Conda。环境查询工具直接调用 `conda`，仍需它在 `PATH` 中可用。
+工具经 `Action → ToolRegistry` 执行。注册表检查工具可用范围与参数，通过 `ToolActivityService` 记录状态；`permission="control"` 的调用进入 `ApprovalService`，批准并认领后才执行批准的参数。审批拒绝、过期或取消通过 `ApprovalStopped` 结束对应任务处理。
 
-返回结果包含 `status`、`returncode`、`stdout`、`stderr`、`timed_out` 等字段，每个输出流最多返回前 1 MiB。命令正常退出和任务目标实现需要分别判断；该工具不自动创建实验、更新实验状态或提供长期训练监控。
+最终回复的格式不合规时，由 [ResponseFormatRepairer](app/agent/llm/reponse_format_repair.py) 单独发起 `tools=[]` 的格式修复请求，不重跑已完成的工具。当前组装配置最多进行两次格式修复。
 
-## 修复流程与长期记忆
+修复管理器每次调用创建独立 `TaskFixTree`：最大深度 3，节点重试、替换、子任务生成额度分别为 2；修复生成和执行使用的 Agent 最大轮数均为 5。最终是否恢复原任务仍需原任务执行器验证。主任务和修复任务的工具集合不同，应以 `ToolSection` 为准。
 
-### 修复流程
+### 可选 MCP
 
-[RepairOrchestrator](app/orchestration/fix_orchestrator.py) 为每次修复请求创建独立的 `TaskFixTree`：
+默认不设置 `MCP_CONFIG_FILE`，不连接外部 Server。启用前先创建 JSON 文件，顶层结构为：
 
-1. 读取原任务、验收目标、执行环境以及 `RunContext` 中记录的工具调用结果。
-2. 由 `FixGenerator` 生成修复任务，返回 `ready`、`retry` 或 `blocked`。
-3. 由 `FixTaskExecutor` 执行修复任务，并区分操作是否执行成功、目标是否实现。
-4. 根据结果重试、替换任务或继续生成子任务，受修复树配置约束。
+```json
+{
+  "servers": []
+}
+```
 
-当前工厂将最大树深度设为 `3`，重试、替换和子任务生成额度分别设为 `2`。修复任务内部的 Agent 最大迭代轮数为 `5`，独立于主任务的 `MAX_ITERATIONS`。
+`servers` 中的每项按 [MCPServerConfig](app/agent/mcp/model.py) 定义填写：
 
-修复返回 `ready` 后，原任务仍需恢复执行并验证目标；`begin_verification` 只是阶段标记。
+- `id`、`transport` 必填；`stdio` 需要 `command` / 可选 `args`，`streamable_http` 需要 `url`。
+- `allowed_tools` 限制可发现工具，`roles` 默认仅 `main_task_tools_names`。
+- 远程工具默认按 `control` 处理，可通过 `tool_permissions` 明确设置。
+- `required=true` 的 Server 连接失败会阻止启动；可选 Server 失败记录状态后继续。
+- `env_from` / `headers_from_env` 引用**进程环境变量**。仅写在应用 `.env` 中不等于已导出到 `os.environ`。
 
-### 长期记忆
+然后在 `.env` 中增加 `MCP_CONFIG_FILE=./mcp.json`。当前项目是 MCP **客户端**，没有对外提供 MCP Server 的启动命令。
 
-[MemoryService](app/memory/memory.py) 组合 SQLite 记忆记录、BM25 索引、Embedding 和 Pinecone：
+### 沙箱与宿主机边界
 
-- 主上下文结合最近会话内容与检索到的长期记忆。
-- 检索用 RRF 融合向量和 BM25 排名，并保留来源与排名信息。
-- `MemoryDecisionHandler` 在回复后判断是否新增或删除记忆，将事件发送给 `CacheBus`。
-- `MemorySyncWorker` 通过 `MemoryRetryService` 重试待同步或失败的向量记录。
+`SandboxToolManager` 仅在执行 `CreateSandbox` 时创建后端实例，退出时关闭已有沙箱。先创建会话工作区，再创建沙箱；容器内挂载路径默认为 `/workspace`，命令使用容器内路径。
 
-当前主上下文默认读取最近 12 条记录、召回 4 条记忆；记忆决策另行检索最多 20 条候选记忆。
+Docker 基础镜像的构建命令（项目根目录，Docker daemon 已可用）：
 
-## 数据与执行边界
+```bash
+docker build -t agent-forge-sandbox:latest -f app/agent/sandbox/Dockerfile .
+```
 
-- SQLite 通过 `aiosqlite` 访问，`StoreAdapter` 聚合会话、实验、任务、审批、记忆、工作区和附件 Store。
-- 工作区由 `create_workspace` 创建在 `app/sandbox/<conversation_id>/<workspace_name>/`，并在数据库中保存会话关联。当前该路径由工具计算，未使用 `TOTAL_WORKSPACE`。
-- 文件上传服务接受 `.py`、`.txt`、`.json`、`.yaml`、`.yml`、`.csv` 和 `.zip`；ZIP 解压前检查成员路径是否越界。
-- `Read_file`、`Write_file` 和 `run_command` 对目标路径或工作目录做工作区检查，但整个工具集尚未形成完整的文件系统隔离。
-- 当前命令在宿主机执行。`app/sandbox/` 中的 Docker 实现尚未接入主工具链，工作区目录名中的 `sandbox` 不代表容器隔离。
-- `run_command`、写文件及删除工作区等工具仍使用 `read_only` 权限标签，会进入直接执行分支。现有审批页面不覆盖所有有副作用的操作；应在受控的本地开发环境中使用。
-- 凭据通过环境配置提供。对话、工具结果和记忆内容可能写入本地日志，分享仓库或日志前应检查其中的敏感信息。
+该 Dockerfile 是**工具执行镜像**，不是 Web 后端部署镜像，也不包含 PyTorch。默认关闭网络、限制 CPU / 内存并挂载当前会话工作区。`bwrap` 后端需要 Linux 和 `bwrap` 可执行程序；`auto` 优先探测 Docker，否则尝试 Linux bubblewrap。
 
-[docker-compose.yml](docker-compose.yml) 只保留了 PostgreSQL 容器配置，当前 Store 使用 SQLite；启动该容器或填写 `DATABASE_URL` 不会切换应用数据库。
+**当前 Docker 实现仍有已知问题**：使用 `os.getuid()` / `os.getgid()`，原生 Windows 无法直接创建；部分日志调用把结构化字段直接作为标准 `logging` 的关键字参数，启用对应日志时可能异常。因此以上是镜像准备方式，不表示沙箱端到端已验证可用。
 
-## 项目结构
+文件工具和 `start_training_in_conda` 仍在宿主机执行，后者使用 `conda run`。沙箱工具的存在不会自动隔离所有宿主机工具，也不会让宿主机 Conda 环境出现在容器中。
+
+## 目录结构
 
 ```text
 app/
-├── agent/                     # 上下文构建、RunContext 和执行记录
-├── bootstrap/                 # infra、domain、app 三层组装
-├── bus/                       # 会话、记忆、实验和异常事件
-├── domain/                    # 领域 DTO
-├── embedding/                 # Embedding 客户端
-├── llm/                       # Provider、AgentExecutor、响应校验
-├── looping/                   # AgentConsumeLoop 与记忆决策
-├── memory/                    # 混合检索、同步重试与 SQLite Store
-├── orchestration/             # 修复协调及尚未接入主链路的任务路由
-├── plugin/                    # 插件接口、加载器和内置工具注册
-├── react/                     # Reasoner 与 Action
-├── repositories/              # 持久化访问接口
-├── sandbox/                   # 会话工作区及实验性 Docker 实现
-├── services/                  # 会话、工作区、实验、上传与审批服务
-├── subagent/                  # 子 Agent 开发骨架
-├── task/                      # 修复任务树、生成器与执行器
-├── tools/                     # 向模型暴露的工具
-├── tui/                       # Textual 界面及审批页
-├── utils/                     # 日志文件读写
-├── workers/                   # 记忆同步及待接入的训练监控、分析 Worker
-├── config.py                  # 配置加载
-├── prompts.py                 # 主任务、修复与记忆提示词和响应 schema
-└── training_process_manager.py # 待接入的训练进程管理器
-scripts/
-└── run_tui.py                 # 应用启动入口
-tests/                        # 单元测试、集成测试与评估样例
+├── main.py                     # tui / web 命令入口
+├── agent/
+│   ├── bootstrap/              # infra → domain → app 组装与关闭
+│   ├── bus/                    # 消息、审批、工具状态与记忆事件
+│   ├── config.py               # Settings 与 .env 加载
+│   ├── context/                # 上下文、RunContext、提示词和 Schema
+│   ├── llm/                    # Provider、AgentExecutor、校验与格式修复
+│   ├── react/                  # Reasoner / Action
+│   ├── looping/                # 主循环与记忆决策
+│   ├── tools/                  # 工具、注册表、工具选择
+│   ├── plugin/                 # 插件模板与 entry point 加载
+│   ├── mcp/                    # MCP 配置、连接、发现、适配和分发
+│   ├── sandbox/                # Docker / bubblewrap 后端及镜像文件
+│   ├── orchestration/          # 修复协调；TaskRouter 尚未接入主链路
+│   ├── task/                   # 修复树、修复生成器和执行器
+│   ├── memory/                 # BM25 / RRF、记忆同步重试
+│   ├── embedding/              # Embedding 工厂与客户端
+│   ├── store/                  # StoreRuntime、sqlstore、vectorstore
+│   ├── services/               # 会话、工作区、上传、审批、工具记录
+│   ├── repositories/           # 持久化接口
+│   ├── domain/                 # DTO、执行来源与审批类型
+│   ├── workers/                # MemorySyncWorker
+│   └── utils/                  # 目录创建、日志文件读写
+├── backend/
+│   ├── tui/                    # Textual 页面与启动协程
+│   └── web/                    # FastAPI lifespan、路由和 WebChatService
+└── log/                        # 日志配置
+tests/                          # 测试与评估样例，部分仍使用旧导入路径
+.env.example                    # 当前配置模板
+pyproject.toml                  # 安装依赖、CLI 和插件入口
 ```
 
-## 测试与检查
+## 检查与测试
 
-默认排除标记为 `integration` 的测试：
+先验证入口及安装环境：
+
+```bash
+python -m app.main --help
+python -m app.main web --help
+python -m pip check
+```
+
+局部离线测试（模拟 MCP 连接、工具执行及事件持久化，不调用实际模型或 Pinecone）：
+
+```bash
+python -m pytest tests/test_mcp.py tests/test_tool_activity.py -k "not real_stdio and not real_streamable" -q
+```
+
+2026-12-02 在 Python 3.11.15 下的本次对齐验证：
+
+- 上述局部测试为 **23 passed、1 failed、2 deselected**。失败用例是 `ToolActivityTests.test_unknown_tool_and_invalid_arguments`：当前 `Tool.validate_params()` 没有落实 `additionalProperties: false`，额外字段未被拒绝。
+- `.env.example` 的 28 个生效字段均可由 `Settings` 解析；源码直接导入的第三方运行依赖均已声明，本机版本满足声明范围，`pip check` 通过。
+- 临时目录中的离线 wheel 构建、安装、`trainpilot --help` 和内置插件加载通过。
+- 使用临时 SQLite、模拟模型 / Embedding / Pinecone 的 Web lifespan 验证通过：启动四个后台任务，创建会话、POST 返回 202、SSE 返回最终事件、聊天记录持久化及关闭资源；TUI 入口可导入。这不代表真实外部服务或 Docker 已完成端到端验证。
+
+完整测试与静态检查命令：
 
 ```bash
 python -m pytest -q
+python -m ruff check app tests
 ```
 
-检查配置与 Provider 的局部测试：
+`pytest.ini` 默认排除标记为 `integration` 的用例，但并非所有旧测试都已经正确迁移或标记。部分测试仍导入 `app.config`、`app.bootstrap` 等旧路径，完整测试目前可能在收集阶段失败；不要把上述命令理解为“全量测试已经通过”。涉及外部服务的评估用例可能调用付费 API 或写入数据，应先检查对应测试。
 
-```bash
-python -m pytest tests/test_config.py tests/test_llm_provider.py -q
-```
+## 当前限制与排查
 
-静态检查：
-
-```bash
-ruff check app tests scripts
-```
-
-单独运行外部服务集成测试：
-
-```bash
-python -m pytest -o addopts= -m integration -q
-```
-
-集成测试依赖真实服务和凭据，其中记忆召回测试会写入测试数据并调用外部 API。
-
-当前测试仍在适配重构后的接口，部分用例使用旧模块名或同步调用方式，会在收集阶段报错或执行失败。局部测试通过不代表完整训练、修复和监控流程已经验证通过。
-
-## 当前限制
-
-1. **训练控制尚未闭环。** `start_training_in_conda` 已标记为 `control`，但 `ControlService` 当前只接受 `stop_training`、`resume_training` 和 `update_learning_rate`，因此会拒绝该启动工具。上述三个控制操作又没有注册进当前内置工具集；现有停止、恢复和学习率处理器只修改本地记录。
-2. **训练启动实现与描述仍需统一。** `Start_Training_In_Conda.execute()` 实际会等待 `process.communicate()` 完成，不能按工具描述中的“立即返回”理解；该实现也未接入实验状态更新、后台进程管理和监控链路。
-3. **自动监控与分析尚未接入。** `Monitor_Worker`、`Analysis_Worker`、`TrainingProcessManager` 及相关事件总线已有代码，但默认启动流程没有组装它们，TUI 异常消费逻辑也未启用。当前不能据此宣称训练异常自动检测与修复已经形成完整流程。
-4. **部分配置尚未接入执行链路。** `LIGHT_MODEL`、`MAX_TOKENS`、`LLM_TIMEOUT_SECONDS`、`MAX_RECENT_MESSAGES`、`MONITOR_*`、`ENABLE_WEB_SEARCH`、`PINECONE_HOST`、`CLOUD`、`REGION` 和 `TOTAL_WORKSPACE` 等字段虽然存在，但不能假定修改后会改变当前主链路对应行为。
-5. **扩展功能仍在开发。** 子 Agent 模块是开发骨架，未注册可用的委派流程；结构化指标导入、实验对比、HTTP API、MCP、数据库迁移和分布式任务执行均未形成当前可用入口。
-6. **依赖、测试与评估尚待完善。** 依赖清单与配置模板需要同步，旧测试需要迁移；仓库尚未提供完整、可复现的训练任务与自动修复效果报告。
+- **启动等待**：Pinecone 索引检查/创建及配置为 required 的 MCP Server 连接发生在启动阶段；检查日志、凭据和网络，不能只凭 Uvicorn 输出监听地址判断启动完成。
+- **配置未生效**：确认 `AGENT_ENV_FILE` 指向正确文件、字段名与模板一致，并重启；`OPENAI_MODEL`、`DATABASE_URL`、`SQL_ROOT`、`MAX_AGENT_ITERATIONS` 是旧名称。
+- **没有工具**：检查项目是否通过 `pip install -e .` 安装，以及插件加载日志；工具来自 entry points，不只是源码文件是否存在。
+- **请求一直重试**：当前 `Reasoner.run()` 的外层 `while True` 会在一组重试用尽后重新循环，`LLM_MAX_RETRIES` 不能限制总尝试次数；`LLM_TIMEOUT_SECONDS` 也未接入 Provider。本文不宣称已有完整的总耗时上限。
+- **训练监控未闭环**：`start_training_in_conda` 实际等待 `process.communicate()` 完成，不是描述中的立即返回；尚未将实验 ID、通知通道、日志目录接入完整训练状态与监控链路。没有会话停止 / 恢复 HTTP 接口。
+- **部署边界**：内存消息总线、审批等待器与 SSE 运行缓冲目前要求单进程；API 尚无用户认证层，不能把 `conversation_id` / `run_id` 当作身份认证。当前启动命令使用本机监听地址。
+- **工具边界仍需完善**：审批表示同意某次操作，不代替路径归属校验或操作系统隔离；当前宿主机文件和目录操作不能视为完整安全边界。
+- **测试和旧辅助文件**：`requirements.txt`、部分测试及辅助脚本仍需后续迁移；当前 README、`.env.example` 与 `pyproject.toml` 以 `app/` 中实际启动链为依据。

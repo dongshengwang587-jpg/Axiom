@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1810" viewBox="0 0 1600 1810" role="img" aria-labelledby="title description">
+<title id="title">TrainPilot 系统架构</title>
+<desc id="description">交互入口通过 MessageBus 驱动 AgentConsumeLoop。上下文与工具选择、AgentExecutor、模型请求和最终格式校验组成主流程。工具统一经过 ToolRegistry，控制操作需要审批；内置工具连接修复管理器和沙箱，MCP 连接外部工具。底部列出持久化和后台记忆服务。虚线表示结果回传或执行器复用，箭头只展示主要调用关系。</desc>
+<rect x="0" y="0" width="1600" height="1810" rx="0" fill="#FFFFFF" stroke="none" stroke-width="1.5"/>
+<text x="60" y="65" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="42" fill="#173B74" font-weight="bold" text-anchor="start">TrainPilot</text>
+<text x="310" y="65" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="35" fill="#172B4D" font-weight="bold" text-anchor="start">系统架构</text>
+<text x="60" y="106" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="22" fill="#6A7E96" font-weight="normal" text-anchor="start">主流程、工具审批与消息回传 · 以当前 app/ 启动链为依据</text>
+<polyline points="1170,52 1220,52" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1220,52 1209,57 1209,47" fill="#567799"/>
+<text x="1232" y="59" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#657A93" font-weight="normal" text-anchor="start">调用 / 数据传递</text>
+<polyline points="1170,90 1220,90" fill="none" stroke="#C58A29" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 6"/>
+<polygon points="1220,90 1209,95 1209,85" fill="#C58A29"/>
+<text x="1232" y="97" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#657A93" font-weight="normal" text-anchor="start">回传 / 复用</text>
+<rect x="60" y="145" width="1480" height="180" rx="22" fill="#F7FAFE" stroke="#DFE7F1" stroke-width="1.5"/>
+<text x="88" y="183" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" fill="#405772" font-weight="bold" text-anchor="start">01  交互入口</text>
+<rect x="90" y="205" width="385" height="88" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="91" y="223" width="5" height="52" rx="2" fill="#2F6FED" stroke="none" stroke-width="1.5"/>
+<text x="112" y="240" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">Textual TUI</text>
+<text x="112" y="270" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">终端对话 · 历史记录 · 人工审批</text>
+<rect x="615" y="205" width="340" height="88" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="616" y="223" width="5" height="52" rx="2" fill="#2F6FED" stroke="none" stroke-width="1.5"/>
+<text x="637" y="240" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">独立 Web 前端</text>
+<text x="637" y="270" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">提交消息 · SSE 订阅</text>
+<rect x="1075" y="205" width="435" height="88" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="1076" y="223" width="5" height="52" rx="2" fill="#2F6FED" stroke="none" stroke-width="1.5"/>
+<text x="1097" y="240" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">FastAPI / WebChatService</text>
+<text x="1097" y="270" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">HTTP 路由 · 会话持久化 · 事件转发</text>
+<polyline points="955,247 1075,247" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1075,247 1064,252 1064,242" fill="#567799"/>
+<polygon points="955,247 966,242 966,252" fill="#567799"/>
+<text x="1015" y="227" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="16" fill="#657A93" font-weight="normal" text-anchor="middle">POST / SSE</text>
+<polyline points="280,293 280,375" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="280,375 275,364 285,364" fill="#567799"/>
+<polygon points="280,293 285,304 275,304" fill="#567799"/>
+<text x="300" y="350" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#657A93" font-weight="normal" text-anchor="start">channel=tui</text>
+<polyline points="1290,293 1290,375" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1290,375 1285,364 1295,364" fill="#567799"/>
+<polygon points="1290,293 1295,304 1285,304" fill="#567799"/>
+<text x="1310" y="350" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#657A93" font-weight="normal" text-anchor="start">channel=web</text>
+<rect x="90" y="375" width="1420" height="90" rx="16" fill="#EAF2FF" stroke="#ABC6EF" stroke-width="1.5"/>
+<text x="800" y="414" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="29" fill="#173B74" font-weight="bold" text-anchor="middle">MessageBus  ·  inbound / outbound</text>
+<text x="800" y="446" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#47678D" font-weight="normal" text-anchor="middle">请求入队；结果、工具状态与审批事件按 channel 分发，Web 再匹配 conversation_id / run_id</text>
+<rect x="60" y="520" width="1480" height="450" rx="22" fill="#F6F9FF" stroke="#D7E4F5" stroke-width="1.5"/>
+<text x="88" y="558" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" fill="#405772" font-weight="bold" text-anchor="start">02  Agent 主流程</text>
+<rect x="90" y="590" width="340" height="106" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="91" y="608" width="5" height="70" rx="2" fill="#2F6FED" stroke="none" stroke-width="1.5"/>
+<text x="112" y="625" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">AgentConsumeLoop</text>
+<text x="112" y="655" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">同会话串行</text>
+<text x="112" y="682" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">不同会话有限并发</text>
+<rect x="500" y="590" width="390" height="106" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="501" y="608" width="5" height="70" rx="2" fill="#2F6FED" stroke="none" stroke-width="1.5"/>
+<text x="522" y="625" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">上下文与工具选择</text>
+<text x="522" y="655" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">MainTaskContextBuilder</text>
+<text x="522" y="682" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">ToolSection</text>
+<rect x="970" y="590" width="540" height="106" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="971" y="608" width="5" height="70" rx="2" fill="#7B68B8" stroke="none" stroke-width="1.5"/>
+<text x="992" y="625" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">MemoryService</text>
+<text x="992" y="655" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">最近记录 + BM25 / 向量检索</text>
+<text x="992" y="682" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">RRF 融合后提供相关记忆</text>
+<polyline points="400,465 400,590" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="400,590 395,579 405,579" fill="#567799"/>
+<text x="417" y="498" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#657A93" font-weight="normal" text-anchor="start">消费请求</text>
+<polyline points="430,638 500,638" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="500,638 489,643 489,633" fill="#567799"/>
+<polyline points="890,638 970,638" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="970,638 959,643 959,633" fill="#567799"/>
+<text x="930" y="619" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" fill="#657A93" font-weight="normal" text-anchor="middle">检索</text>
+<rect x="90" y="805" width="340" height="106" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="91" y="823" width="5" height="70" rx="2" fill="#2F6FED" stroke="none" stroke-width="1.5"/>
+<text x="112" y="840" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">AgentExecutor</text>
+<text x="112" y="870" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">推理 → 工具 → 更新上下文</text>
+<text x="112" y="897" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">在轮数限制内持续处理</text>
+<rect x="500" y="805" width="390" height="106" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="501" y="823" width="5" height="70" rx="2" fill="#2F6FED" stroke="none" stroke-width="1.5"/>
+<text x="522" y="840" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">Reasoner → OpenAIProvider</text>
+<text x="522" y="870" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">Chat Completions 兼容服务</text>
+<text x="522" y="897" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">模型决定工具调用或最终回复</text>
+<rect x="970" y="805" width="540" height="106" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="971" y="823" width="5" height="70" rx="2" fill="#7B68B8" stroke="none" stroke-width="1.5"/>
+<text x="992" y="840" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">ResponseFormatRepairer</text>
+<text x="992" y="870" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">最终 JSON 校验；失败时单独格式修复</text>
+<text x="992" y="897" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">仅传 tools=[]，不重跑已完成的工具</text>
+<polyline points="260,696 260,805" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="260,805 255,794 265,794" fill="#567799"/>
+<text x="278" y="783" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#657A93" font-weight="normal" text-anchor="start">执行当前任务</text>
+<polyline points="430,855 500,855" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="500,855 489,860 489,850" fill="#567799"/>
+<polygon points="430,855 441,850 441,860" fill="#567799"/>
+<polyline points="370,696 370,750 1240,750 1240,805" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1240,805 1235,794 1245,794" fill="#567799"/>
+<text x="990" y="738" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#657A93" font-weight="normal" text-anchor="start">最终回复校验 / 修复</text>
+<polyline points="90,660 43,660 43,420 90,420" fill="none" stroke="#C58A29" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 6"/>
+<polygon points="90,420 79,425 79,415" fill="#C58A29"/>
+<text x="400" y="944" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#997027" font-weight="normal" text-anchor="start">最终结果及过程事件 → outbound → 原始来源端</text>
+<rect x="60" y="1030" width="1480" height="240" rx="22" fill="#F5FBF9" stroke="#D9EBE3" stroke-width="1.5"/>
+<text x="88" y="1068" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" fill="#405772" font-weight="bold" text-anchor="start">03  工具执行入口</text>
+<rect x="90" y="1100" width="420" height="110" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="91" y="1118" width="5" height="74" rx="2" fill="#339C80" stroke="none" stroke-width="1.5"/>
+<text x="112" y="1135" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">ApprovalService</text>
+<text x="112" y="1165" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">control 操作等待用户批准</text>
+<text x="112" y="1192" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">参数快照 · 执行认领 · 审批事件</text>
+<rect x="590" y="1100" width="400" height="110" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="591" y="1118" width="5" height="74" rx="2" fill="#339C80" stroke="none" stroke-width="1.5"/>
+<text x="612" y="1135" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">Action → ToolRegistry</text>
+<text x="612" y="1165" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">范围检查 · 参数检查 · 统一执行</text>
+<text x="612" y="1192" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">ToolActivityService 记录状态</text>
+<rect x="1070" y="1100" width="440" height="110" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="1071" y="1118" width="5" height="74" rx="2" fill="#339C80" stroke="none" stroke-width="1.5"/>
+<text x="1092" y="1135" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">MCPClientManager</text>
+<text x="1092" y="1165" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">发现 / 适配 / 注册外部工具</text>
+<text x="1092" y="1192" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">stdio 或 streamable_http</text>
+<polyline points="260,911 260,995 790,995 790,1100" fill="none" stroke="#567799" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="790,1100 785,1089 795,1089" fill="#567799"/>
+<text x="470" y="982" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#657A93" font-weight="normal" text-anchor="start">模型返回工具调用</text>
+<polyline points="590,1154 510,1154" fill="none" stroke="#339C80" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="510,1154 521,1149 521,1159" fill="#339C80"/>
+<polygon points="590,1154 579,1159 579,1149" fill="#339C80"/>
+<text x="550" y="1133" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" fill="#4D8274" font-weight="normal" text-anchor="middle">审批</text>
+<polyline points="990,1154 1070,1154" fill="none" stroke="#339C80" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1070,1154 1059,1159 1059,1149" fill="#339C80"/>
+<text x="1030" y="1133" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" fill="#4D8274" font-weight="normal" text-anchor="middle">远程</text>
+<text x="90" y="1249" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" fill="#5A8074" font-weight="normal" text-anchor="start">审批和工具状态经 MessageBus 回传至原会话</text>
+<rect x="60" y="1320" width="1480" height="210" rx="22" fill="#FFF9F1" stroke="#EEDFC9" stroke-width="1.5"/>
+<text x="88" y="1358" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" fill="#405772" font-weight="bold" text-anchor="start">04  内置能力与执行后端</text>
+<rect x="90" y="1385" width="420" height="108" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="91" y="1403" width="5" height="72" rx="2" fill="#C58A29" stroke="none" stroke-width="1.5"/>
+<text x="112" y="1420" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">RepairOrchestrator</text>
+<text x="112" y="1450" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">独立修复树 · 生成 / 重试 / 替换</text>
+<text x="112" y="1477" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">修复流程复用 AgentExecutor</text>
+<rect x="590" y="1385" width="400" height="108" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="591" y="1403" width="5" height="72" rx="2" fill="#C58A29" stroke="none" stroke-width="1.5"/>
+<text x="612" y="1420" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">内置工具</text>
+<text x="612" y="1450" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">工作区 / 文件 / 实验 / 环境</text>
+<text x="612" y="1477" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">网页搜索 / 训练 / 修复 / 沙箱</text>
+<rect x="1070" y="1385" width="440" height="108" rx="14" fill="#FFFFFF" stroke="#D5DFEB" stroke-width="1.5"/>
+<rect x="1071" y="1403" width="5" height="72" rx="2" fill="#C58A29" stroke="none" stroke-width="1.5"/>
+<text x="1092" y="1420" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#182B49" font-weight="bold" text-anchor="start">SandboxToolManager</text>
+<text x="1092" y="1450" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">按会话创建 / 复用 / 关闭</text>
+<text x="1092" y="1477" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="20" fill="#5E7088" font-weight="normal" text-anchor="start">Docker 或 Linux bubblewrap</text>
+<polyline points="790,1210 790,1385" fill="none" stroke="#339C80" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="790,1385 785,1374 795,1374" fill="#339C80"/>
+<polyline points="590,1438 510,1438" fill="none" stroke="#C58A29" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="510,1438 521,1433 521,1443" fill="#C58A29"/>
+<polyline points="990,1438 1070,1438" fill="none" stroke="#C58A29" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1070,1438 1059,1443 1059,1433" fill="#C58A29"/>
+<polyline points="90,1445 22,1445 22,835 90,835" fill="none" stroke="#C58A29" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 6"/>
+<polygon points="90,835 79,840 79,830" fill="#C58A29"/>
+<rect x="60" y="1580" width="1480" height="157" rx="22" fill="#F8F7FC" stroke="#E4DFEF" stroke-width="1.5"/>
+<text x="88" y="1618" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="23" fill="#405772" font-weight="bold" text-anchor="start">05  持久化与后台任务</text>
+<text x="90" y="1660" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#554178" font-weight="bold" text-anchor="start">SQLite / StoreRuntime</text>
+<text x="90" y="1692" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" fill="#726483" font-weight="normal" text-anchor="start">会话 · 消息 · 审批 · 工具记录 · 记忆</text>
+<text x="590" y="1660" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#554178" font-weight="bold" text-anchor="start">Embedding + Pinecone</text>
+<text x="590" y="1692" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" fill="#726483" font-weight="normal" text-anchor="start">文本向量化 · 长期记忆检索与存储</text>
+<text x="1070" y="1660" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="24" fill="#554178" font-weight="bold" text-anchor="start">后台记忆处理</text>
+<text x="1070" y="1692" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="19" fill="#726483" font-weight="normal" text-anchor="start">记忆决策 → CacheBus / MemorySyncWorker</text>
+<text x="60" y="1773" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="18" fill="#6F7F94" font-weight="normal" text-anchor="start">图示为主要调用关系。两个入口各自创建运行时；内存总线不跨进程共享。</text>
+<text x="60" y="1800" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="17" fill="#8995A5" font-weight="normal" text-anchor="start">沙箱仅覆盖对应工具，宿主机文件与 Conda 操作不会自动进入容器；当前实现限制见 README。</text>
+</svg>
