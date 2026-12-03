@@ -16,7 +16,8 @@ ALLOWED_SUFFIXES: frozenset[str] = frozenset({
     ".yaml",
     ".yml",
     ".csv",
-    ".zip"
+    ".zip",
+    ".pdf"
 })
 
 class UploadFileService:

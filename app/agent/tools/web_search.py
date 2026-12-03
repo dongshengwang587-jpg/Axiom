@@ -108,6 +108,8 @@ class WebSearchTool(Tool):
         except httpx.TimeoutException as exc:
             raise RuntimeError("网页搜索请求超时，请稍后重试") from exc
         except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 429:
+                raise RuntimeError("外部网页搜索服务触发限流（HTTP 429），请勿在短时间内更换关键词或参数重试，应直接向用户说明检索服务受限")
             raise RuntimeError(
                 f"网页搜索服务返回 HTTP {exc.response.status_code}"
             ) from exc

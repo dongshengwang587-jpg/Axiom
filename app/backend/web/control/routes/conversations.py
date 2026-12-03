@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.backend.web.service.service_container import BackendServices, get_services
 from app.agent.bus.events import ApprovalEvent, ToolCallEvent
+from app.agent.services.attachments import AttachmentError, MAX_MESSAGE_ATTACHMENTS
+
+logger = logging.getLogger(__name__)
 
 
 class CreateConversationRequest(BaseModel):
@@ -17,10 +21,39 @@ class CreateConversationRequest(BaseModel):
 
 
 class SendMessageRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=10000)
+    question: str = Field(default="", max_length=10000)
+    attachment_ids: list[str] = Field(default_factory=list, max_length=MAX_MESSAGE_ATTACHMENTS)
+
+    @model_validator(mode="after")
+    def require_content(self) -> SendMessageRequest:
+        if not self.question.strip() and not self.attachment_ids:
+            raise ValueError("请输入消息或添加附件")
+        return self
 
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+@router.post("/v1/conversations/{conversation_id}/attachments", status_code=201)
+async def upload_attachment(
+    conversation_id: str,
+    file: UploadFile,
+    services: Annotated[BackendServices, Depends(get_services)],
+) -> dict[str, Any]:
+    try:
+        attachments = services.conversations.attachments
+        if attachments is None:
+            raise HTTPException(status_code=503, detail="附件服务尚未启用")
+        return await attachments.upload(conversation_id, file)
+    except AttachmentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except OSError as exc:
+        logger.exception("文件写入失败")
+        raise HTTPException(status_code=500, detail="文件保存失败，请稍后重试") from exc
+    finally:
+        await file.close()
 
 
 @router.get("/v1/conversations/{conversation_id}/tool-calls")
@@ -77,7 +110,10 @@ async def receive_conversations(
         run_id = await services.conversations.send_message(
             message=payload.question,
             conversation_id=conversation_id,
+            attachment_ids=payload.attachment_ids,
         )
+    except AttachmentError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

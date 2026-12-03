@@ -155,6 +155,9 @@ class AttachmentDTO:
     size_bytes:int
     created_at: str
     updated_at: str
+    source: str = "local"
+    staging_path: str | None = None
+    expires_at: str | None = None
 
 @dataclass(frozen=True)
 class WorkSpaceQuery:
