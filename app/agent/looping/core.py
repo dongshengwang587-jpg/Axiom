@@ -143,8 +143,7 @@ class AgentConsumeLoop:
             await self._memory_decision.decide_and_apply(
                 user_message=msg.content,
                 assistant_response=outbound.content,
-                conversation_key=msg.conversation_key,
-                chat_id=msg.conversation_id,
+                conversation_id=msg.conversation_id,
                 enqueue_cache=self.cache_bus.enqueue,
             )
         except Exception as exc:

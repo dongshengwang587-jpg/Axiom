@@ -110,6 +110,7 @@ class Read_File_tool(Tool):
     description = (
         "读取当前会话工作区内的文本文件；传入目录时递归读取目录内文件。"
         "支持 UTF-8（有无 BOM 均可）以及带 BOM 的 UTF-16。"
+        "注意：调用阅读工具前，先判定所读文件地址是否在本会话工作区内，不在本会话工作区，不可调用此工具"
     )
     parameters = {
         "type": "object",
@@ -137,7 +138,8 @@ class Write_File_tool(Tool):
 
     permission = "control"
 
-    description = "向当前会话工作区内的 UTF-8 文件追加内容；文件或父目录不存在时创建。"
+    description = ("向当前会话工作区内的 UTF-8 文件追加内容；文件或父目录不存在时创建。"
+                   "注意：调用写文件工具前，先判定所写内容文地址是否在本会话工作区内，不在本会话工作区，不可调用此工具")
 
     parameters = {
         "type": "object",

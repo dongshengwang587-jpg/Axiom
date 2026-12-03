@@ -229,4 +229,4 @@ def delete_path(path: str | Path) -> None:
         shutil.rmtree(target)
 
 def get_workspace_tools() -> list[Tool]:
-    return [CreateWorkspaceTool(),ListWorkspacesTool(),GetCurrentWorkspaceTool(), DeleteCurrentWorkspaceTool()]
+    return [CreateWorkspaceTool(),GetCurrentWorkspaceTool(), DeleteCurrentWorkspaceTool()]
