@@ -28,7 +28,9 @@ class MemoryStore(_JsonStore):
 
     async def drop_db(self) -> None:
         async with self._tx() as conn:
-            await conn.executescript("DROP TABLE IF EXISTS memory_entries;")
+            await conn.executescript(
+                "DROP TABLE IF EXISTS memory_vectors; DROP TABLE IF EXISTS memory_entries;"
+            )
 
     async def add_memory(
         self,
@@ -67,7 +69,12 @@ class MemoryStore(_JsonStore):
         allowed = {"content", "memory_type", "metadata_json"}
         updates = {k: v for k, v in fields.items() if k in allowed}
         if not updates:
-            return False
+            async with self._tx() as conn:
+                cursor = await conn.execute(
+                    "UPDATE memory_entries SET updated_at = ? WHERE id = ?",
+                    (_utcnow(), memory_id),
+                )
+                return cursor.rowcount > 0
         if "metadata_json" in updates:
             updates["metadata_json"] = _json_dumps(updates["metadata_json"])
         updates["updated_at"] = _utcnow()

@@ -16,6 +16,7 @@ from app.agent.memory.retry import MemoryRetryService
 from app.agent.llm.response_validator import LLMResponseValidator
 from app.agent.services.workspace import WorkSpaceService
 from app.agent.services.file_upload import UploadFileService
+from app.agent.services.attachments import AttachmentService
 from app.agent.tools.tool_section import ToolSection
 from app.agent.llm.reponse_format_repair import ResponseFormatRepairer
 from app.agent.looping.ports import AgentWorkerConfig, LLMConfig
@@ -51,6 +52,7 @@ class DomainRuntime:
         "work_config",
         "sandbox_manager",
         "mcp_manager",
+        "attachment_service",
     )
 
     def __init__(
@@ -69,6 +71,7 @@ class DomainRuntime:
         work_config:AgentWorkerConfig,
         sandbox_manager:SandboxToolManager,
         mcp_manager:MCPClientManager | None = None,
+        attachment_service: AttachmentService | None = None,
     ):
         self.tools = tools
         self.provider = provider
@@ -84,6 +87,7 @@ class DomainRuntime:
         self.work_config = work_config
         self.sandbox_manager = sandbox_manager
         self.mcp_manager = mcp_manager
+        self.attachment_service = attachment_service
 
 
 
@@ -114,7 +118,7 @@ async def build_domain(infra: "InfraRuntime") -> DomainRuntime:
     if memory_service.keyword_index is not None:
         await memory_service.keyword_index.build()
 
-    memory_service.init_service()
+    await memory_service.init_service()
 
     react_context = ReactContextUpdater(
         infra.provider
@@ -185,6 +189,7 @@ async def build_domain(infra: "InfraRuntime") -> DomainRuntime:
         ),
     )
 
+    conversation_service = ConversationService(infra.store.conversations)
     runtime = DomainRuntime(
         tools=tools,
         provider=infra.provider,
@@ -193,7 +198,10 @@ async def build_domain(infra: "InfraRuntime") -> DomainRuntime:
         react_context=react_context,
         context=context,
         fix_task_context=fix_task_context,
-        conversation_service=ConversationService(infra.store.conversations),
+        conversation_service=conversation_service,
+        attachment_service=AttachmentService(
+            infra.store.attachment, workspace, conversation_service, infra.settings.workspace_dir,
+        ),
         experiment_query=experiment_query,
         response_format_repairer=response_format_repairer,
         tool_selection=tool_selection,

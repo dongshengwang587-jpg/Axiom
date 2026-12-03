@@ -64,7 +64,7 @@ class SandboxTimeoutError(SandboxError):
 
 
 # ---------------------------------------------------------------------------
-# Pinecone Errors
+# VectorStore Errors
 # ---------------------------------------------------------------------------
 
 class VectorStoreUnavailableError(RuntimeError):

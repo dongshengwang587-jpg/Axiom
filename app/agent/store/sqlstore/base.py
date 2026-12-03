@@ -185,18 +185,32 @@ CREATE TABLE IF NOT EXISTS memory_entries (
 );
 CREATE INDEX IF NOT EXISTS idx_mem_conversation ON memory_entries(conversation_id);
 CREATE INDEX IF NOT EXISTS idx_mem_type ON memory_entries(memory_type);
+
+CREATE TABLE IF NOT EXISTS memory_vectors (
+    memory_id       TEXT PRIMARY KEY
+        REFERENCES memory_entries(id) ON DELETE CASCADE,
+    conversation_id TEXT NOT NULL,
+    embedding       BLOB NOT NULL,
+    embedding_dim   INTEGER NOT NULL CHECK (embedding_dim > 0),
+    embedding_model TEXT NOT NULL DEFAULT '',
+    updated_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mem_vec_conv_dim ON memory_vectors(conversation_id, embedding_dim);
 """
 ATTACHMENTS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS attachments (
     id             TEXT PRIMARY KEY,
     conversation_id    TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-    message_id         TEXT NOT NULL,
+    message_id         TEXT,
     original_name      TEXT NOT NULL,
     storage_path       TEXT NOT NULL,
     upload_status      TEXT NOT NULL,
     size_bytes         INTEGER NOT NULL DEFAULT 0,
     created_at         TEXT NOT NULL,
-    updated_at         TEXT NOT NULL
+    updated_at         TEXT NOT NULL,
+    source             TEXT NOT NULL DEFAULT 'local',
+    staging_path       TEXT,
+    expires_at         TEXT
 );
 CREATE INDEX IF NOT EXISTS id_attachment_conversation ON attachments(conversation_id);
 CREATE INDEX IF NOT EXISTS id_attachment_message ON attachments(message_id);
@@ -214,6 +228,7 @@ CREATE TABLE IF NOT EXISTS workspaces (
 CREATE INDEX IF NOT EXISTS id_workspace_conversation ON workspaces(conversation_id);
 """
 DROP_TABLES_SQL = """
+    DROP TABLE IF EXISTS memory_vectors;
     DROP TABLE IF EXISTS memory_entries;
     DROP TABLE IF EXISTS tool_calls;
     DROP TABLE IF EXISTS training_commands;

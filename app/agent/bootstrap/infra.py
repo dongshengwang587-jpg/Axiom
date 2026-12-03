@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 
-from app.agent.store.vectorstore.pinecone_ import PineconeVectorStore
 from app.agent.store.vectorstore.base import VectorStore
 from app.agent.embedding.base import EmbeddingClient
 from app.agent.embedding.factory import create_client
@@ -68,22 +67,17 @@ async def build_infra() -> InfraRuntime:
     try:
         ctrate_workspace(settings.workspace_dir, settings.sql_dir)
 
-        store = StoreRuntime(settings.sql_dir)
+        store = StoreRuntime(
+            settings.sql_dir,
+            vector_dimension=settings.dimension or 1024,
+        )
         await store.init_db()
 
         provider = build_provider(settings)
 
-        embedding = create_client()
+        embedding = create_client(settings)
 
-        vector_store = PineconeVectorStore(
-            api_key=settings.pinecone_api_key,
-            cloud=settings.cloud or "aws",
-            region=settings.region or "us-east-1",
-            metric="cosine",
-            dimension=settings.dimension or 1024,
-            index_name=settings.index_name or "memo",
-            namespace=settings.namespace or "memory",
-        )
+        vector_store = store.vector_store
 
         return InfraRuntime(
             settings=settings,

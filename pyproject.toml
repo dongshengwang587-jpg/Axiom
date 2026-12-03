@@ -20,12 +20,12 @@ dependencies = [
     "sqlalchemy>=2.0,<3",
     "aiosqlite>=0.22.1,<0.23",
     "aiofiles>=25.1,<26",
-    "pinecone>=9.1,<10",
     "rank-bm25>=0.2,<1",
     "jieba>=0.42,<1",
 
     # Web 与终端界面。SSE 使用 FastAPI 的 StreamingResponse。
     "fastapi>=0.140.8,<0.141",
+    "python-multipart>=0.0.33,<0.1",
     "uvicorn[standard]>=0.51.0,<0.52",
     "textual>=1.0,<2",
     "rich>=13.3.3,<16",

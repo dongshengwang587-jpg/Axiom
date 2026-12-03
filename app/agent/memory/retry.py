@@ -3,11 +3,10 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any
 
 from app.agent.embedding.base import EmbeddingClient
-from app.agent.store.vectorstore.base import VectorStore
 from app.agent.repositories.memory import MemoryRepo
+from app.agent.store.vectorstore.base import VectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +19,7 @@ class MemoryRetryResult:
 
 
 class MemoryRetryService:
-    """Retry memories that have not yet been synchronized to VectorStore."""
+    """Retry memories whose local embedding vectors have not yet been written."""
 
     def __init__(
         self,
@@ -63,7 +62,7 @@ class MemoryRetryService:
         )
 
     async def retry_one(self, memory_id: str) -> bool:
-        """Synchronize one memory and return whether it succeeded."""
+        """Generate embedding and persist it to local VectorStore for one memory."""
         memory = await self._memory_repo.get_memory(memory_id)
         if memory is None:
             logger.warning(
@@ -80,14 +79,15 @@ class MemoryRetryService:
             )
             return False
 
-        metadata = self._build_vector_metadata(memory)
+        embedding_model = str(getattr(self._embedding, "model_name", "") or "")
         for attempt in range(1, self._max_attempts + 1):
             try:
-                vector = await self._embedding.embed(
-                    memory.content,
-                )
-                result = self._vector_store.insert_embedding(
-                    vectors=[(memory.id, vector, metadata)],
+                vector = await self._embedding.embed(memory.content)
+                result = await self._vector_store.upsert_embedding(
+                    memory_id=memory.id,
+                    conversation_id=memory.conversation_id,
+                    embedding=vector,
+                    embedding_model=embedding_model,
                 )
                 if result:
                     await self._memory_repo.update_vector_sync_status(memory.id, "synced")
@@ -127,15 +127,3 @@ class MemoryRetryService:
     def _backoff_seconds(self, attempt: int) -> float:
         """Return exponential backoff delay: 1s, 2s, 4s, and so on."""
         return self._initial_backoff_seconds * (2 ** (attempt - 1))
-
-    @staticmethod
-    def _build_vector_metadata(memory: Any) -> dict[str, Any]:
-        metadata = dict(memory.metadata or {})
-        metadata.update(
-            {
-                "content": memory.content,
-                "memory_type": memory.memory_type,
-                "conversation_id": memory.conversation_id,
-            }
-        )
-        return metadata

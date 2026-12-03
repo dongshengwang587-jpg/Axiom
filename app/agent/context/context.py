@@ -75,13 +75,16 @@ class MainTaskContextBuilder(ContextBuilder[MainTaskContextRequest]):
         # 1.获取最近几轮上下文会话
         conversation_id = request.conversation_id
         recent_messages = await self.recent_messages(conversation_id)
-        # 2.获取与与问题相关的记忆
+        # 2.获取与问题相关的记忆（按当前会话隔离）
         question = request.question
-        memory = await self.query_memories(question,question)
+        memory = await self.query_memories(
+            question,
+            question,
+            conversation_id=conversation_id,
+        )
         # 3.组装最近会话与相关记忆
         user_content = {
             "主任务":question,
-            "最近几轮会话":recent_messages,
             "与问题相关的记忆":memory,
         }
         # 4.构建上下文
@@ -99,10 +102,22 @@ class MainTaskContextBuilder(ContextBuilder[MainTaskContextRequest]):
         ]
         return recent_data
 
-    async def query_memories(self,question:str,keyword:str, k:int = 4) -> list[dict[str, Any]]:
-        """从向量数据库中获取相关的数据"""
+    async def query_memories(
+        self,
+        question: str,
+        keyword: str,
+        k: int = 4,
+        *,
+        conversation_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """从记忆服务中检索与当前会话相关的历史记忆"""
         try:
-            results = await self.memory_service.retrieve(question,keyword,k)
+            results = await self.memory_service.retrieve(
+                question,
+                keyword,
+                k,
+                conversation_id=conversation_id,
+            )
             logger.info(results)
             memories = [
                 {"user_message": m["user_message"], "score": m["score"], "id": m["id"]}

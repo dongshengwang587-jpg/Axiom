@@ -14,7 +14,7 @@ TrainPilot 是面向模型训练实验的 Python Agent 原型。它通过终端�
 | 人工审批 | `control` 工具执行前请求批准；审批参数快照、执行认领与状态持久化；TUI / Web 接入 |
 | 执行记录 | 工具调用状态写入 SQLite，并发布 `tool_call_updated` 事件 |
 | 修复任务 | 每次调用建立独立修复树，组织生成、执行、重试、替换与目标判断 |
-| 记忆 | SQLite、Embedding、Pinecone 向量检索、BM25、RRF 融合与后台同步重试 |
+| 记忆 | SQLite（`memory_entries` + `memory_vectors` BLOB）、Embedding、本地向量余弦检索、BM25、RRF 融合与后台补算重试 |
 | MCP | 作为客户端连接外部 `stdio` / `streamable_http` Server，发现并注册远程工具 |
 | 沙箱 | 按会话管理沙箱，支持 Docker / Linux bubblewrap 后端；具体平台限制见下文 |
 
@@ -79,14 +79,12 @@ flowchart TB
     end
 
     subgraph Storage[记忆与持久化]
-        Memory[MemoryService：BM25 + 向量检索 + RRF]
-        SQLite[(SQLite / StoreRuntime)]
+        Memory[MemoryService：BM25 + 本地向量检索 + RRF]
+        SQLite[(SQLite / StoreRuntime + memory_vectors)]
         Embedding[Embedding 服务]
-        Pinecone[(Pinecone)]
         Context --> Memory
         Memory --> SQLite
         Memory --> Embedding
-        Memory --> Pinecone
     end
 
     TUI <-->|channel=tui| Bus
@@ -102,8 +100,8 @@ flowchart TB
 
 两种入口都通过 [create_app()](app/agent/bootstrap/__init__.py) 组装对象：
 
-1. `build_infra()`：加载配置，创建本地目录，初始化 SQLite、对话模型、Embedding 和 Pinecone 客户端。
-2. `build_domain()`：创建业务服务、记忆与上下文、工具注册表、格式修复器、沙箱管理器和 MCP 客户端；构建 BM25 索引并尝试初始化 Pinecone Index；加载插件、连接配置的 MCP Server。
+1. `build_infra()`：加载配置，创建本地目录，初始化 SQLite（含本地向量表 `memory_vectors`）、对话模型和 Embedding 客户端。
+2. `build_domain()`：创建业务服务、记忆与上下文、工具注册表、格式修复器、沙箱管理器和 MCP 客户端；构建 BM25 索引并初始化本地向量表；加载插件、连接配置的 MCP Server。
 3. `build_app()`：组装 AgentExecutor、修复管理器工厂、审批和工具记录服务、消息总线及记忆同步 Worker。
 4. `AppRuntime.start()`：启动 `agent-worker`、`message-bus-dispatch`、`cache-bus`、`memory-sync-worker` 四个后台任务。退出时通过异步上下文依次关闭运行时、领域资源和基础设施连接。
 
@@ -115,7 +113,7 @@ Web 在 FastAPI lifespan 中启动运行时；TUI 在界面挂载时启动。分
 
 - Python **3.11+**；当前验证环境为 Python **3.11.15**。后续 Python 版本未逐一验证。
 - 对话模型服务：支持 OpenAI Chat Completions 兼容接口、工具调用以及项目使用的 JSON 输出参数。
-- Embedding 服务和 Pinecone 凭据。当前启动链会初始化这些客户端，没有完整的无凭据离线模式。
+- Embedding 服务凭据。向量存储已内置在本地 SQLite 中，**无需外部 Pinecone 服务**。
 - 使用 Conda 工具时，`conda` 必须在 `PATH` 中；查询 GPU 需要 NVIDIA 驱动 / NVML。没有 GPU 不影响仅导入工具，但 GPU 查询本身可能失败。
 - TUI 会导入 `tkinter`；Linux 环境可能需要额外安装发行版的 Tk 包，打开文件选择器还需要图形环境。
 - 当前持久化使用 SQLite，**无需 PostgreSQL**。仓库的 `docker-compose.yml` 仅定义 PostgreSQL 容器，不是本应用的一键部署文件。
@@ -173,14 +171,13 @@ export AGENT_ENV_FILE="$PWD/.env"
 | 对话模型 | `OPENAI_API_KEY`、`BASE_URL`、`MODEL`；模型名称和 Key 必须属于对应服务 |
 | 主任务 | `MAX_ITERATIONS` 限制 Agent 推理轮数；`AGENT_MAX_CONCURRENT_RUNS` 默认 8，同会话串行、不同会话有限并发 |
 | 重试与审批 | `LLM_MAX_RETRIES`、`LLM_RETRY_BASE_DELAY_SECONDS`、`LLM_RETRY_MAX_DELAY_SECONDS`；`APPROVAL_TIMEOUT_SECONDS` 默认 300 秒。重试总次数限制存在的问题见“当前限制” |
-| Embedding | 必须设置 `EMBEDDING_MODEL_CHOICE=zhipu`；配置 `ZHIPUAI_API_KEY`、`ZHIPU_EMBEDDING_URL`、`ZHIPU_EMBEDDING_MODEL`。该客户端底层仍使用 OpenAI SDK，服务必须支持传入 `dimensions` |
-| 向量库 | `PINECONE_API_KEY`、`INDEX_NAME`、`NAMESPACE`、`DIMENSION`、`CLOUD`、`REGION`；示例使用 `memo` / `memory` / 1024 |
-| SQLite | `SQL_DIR=./data/` 对应 `./data/training_agent.db`。当前是字符串拼接，**目录末尾必须保留 `/`**，不要填写数据库 URL 或完整文件名 |
+| Embedding | 必须设置 `EMBEDDING_MODEL_CHOICE=zhipu`；配置 `ZHIPUAI_API_KEY`、`ZHIPU_EMBEDDING_URL`、`ZHIPU_EMBEDDING_MODEL`、`DIMENSION`。该客户端底层仍使用 OpenAI SDK，服务必须支持传入 `dimensions` |
+| SQLite | `SQL_DIR=./data/` 对应 `./data/training_agent.db`（同时持久化业务数据与 `memory_vectors` 本地向量表）。当前是字符串拼接，**目录末尾必须保留 `/`**，不要填写数据库 URL 或完整文件名 |
 | 文件与日志 | `WORKSPACE_DIR=./workspace`、`LOG_DIR=./logs`；会话工作区位于 `<WORKSPACE_DIR>/<conversation_id>/<workspace_name>/` |
 | 沙箱 | `BACKEND`、`IMAGE`、`CPU_LIMIT`、`MEMORY_LIMIT`、`NETWORK_ENABLED`、`WRITABLE_CACHE_MOUNTS` 已传入沙箱配置；平台要求见下文 |
 | 可选 MCP | 设置 `MCP_CONFIG_FILE` 指向已有 JSON 文件；不使用时省略此字段，不要填空字符串 |
 
-启动时 `MemoryService.init_service()` 会检查 Pinecone Index，不存在时尝试创建；不会自动迁移已有索引维度。`DIMENSION`、实际 Embedding 输出、已有索引维度必须一致。创建失败时当前实现可能只返回失败字符串，因此“服务启动成功”不等于向量检索已可用，需结合日志检查。
+启动时 `StoreRuntime.init_db()` 与 `MemoryService.init_service()` 会在本地 SQLite 中自动建表（含 `memory_vectors`）。`DIMENSION` 与实际 Embedding 输出维度需保持一致；若外部 Embedding 服务临时失败，记忆会先持久化文本与 BM25 索引，待后台 `MemorySyncWorker` 自动补算向量。
 
 配置优先级为：**Settings 显式参数 > `.env` > 系统环境变量 > 默认值**。查找顺序为 `AGENT_ENV_FILE` 指定的已有文件、`app/.env`、当前工作目录的 `.env`；当前代码的路径推导实际指向 `app/`，因此建议显式设置 `AGENT_ENV_FILE`。`get_settings()` 有缓存，修改配置后重启进程。
 
@@ -417,7 +414,7 @@ python -m ruff check app tests
 
 ## 当前限制与排查
 
-- **启动等待**：Pinecone 索引检查/创建及配置为 required 的 MCP Server 连接发生在启动阶段；检查日志、凭据和网络，不能只凭 Uvicorn 输出监听地址判断启动完成。
+- **启动等待**：配置为 required 的 MCP Server 连接发生在启动阶段；检查日志、凭据和网络，不能只凭 Uvicorn 输出监听地址判断启动完成。
 - **配置未生效**：确认 `AGENT_ENV_FILE` 指向正确文件、字段名与模板一致，并重启；`OPENAI_MODEL`、`DATABASE_URL`、`SQL_ROOT`、`MAX_AGENT_ITERATIONS` 是旧名称。
 - **没有工具**：检查项目是否通过 `pip install -e .` 安装，以及插件加载日志；工具来自 entry points，不只是源码文件是否存在。
 - **请求一直重试**：当前 `Reasoner.run()` 的外层 `while True` 会在一组重试用尽后重新循环，`LLM_MAX_RETRIES` 不能限制总尝试次数；`LLM_TIMEOUT_SECONDS` 也未接入 Provider。本文不宣称已有完整的总耗时上限。
