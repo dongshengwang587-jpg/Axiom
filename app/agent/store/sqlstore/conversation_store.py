@@ -101,6 +101,16 @@ class ConversationStore(_JsonStore):
                 "UPDATE conversations SET updated_at = ? WHERE id = ?",
                 (now, conversation_id),
             )
+            # 消息和附件关联同一事务提交，避免附件绑定失败却已留下半条消息。
+            for attachment in (metadata or {}).get("attachments", []) if role == "user" else []:
+                cursor = await conn.execute(
+                    "UPDATE attachments SET message_id = ?, updated_at = ? "
+                    "WHERE id = ? AND conversation_id = ? AND upload_status = 'ready' "
+                    "AND (message_id IS NULL OR message_id IN ('None', ''))",
+                    (mid, now, attachment["id"], conversation_id),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("附件已被使用或不可用，请重新上传")
         return await self.get_message(mid)  # type: ignore[return-value]
 
     async def get_message(self, message_id: str) -> MessageDTO | None:

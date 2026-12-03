@@ -24,6 +24,7 @@ def build_backend_services(runtime:AppRuntime):
       conversations=WebChatService(
           bus=runtime.bus,
           conversation_history=runtime.conversation_service,
+          attachments=runtime.attachment_service,
       ),
       approvals=runtime.approval_service,
       tool_activity=runtime.tool_activity,
