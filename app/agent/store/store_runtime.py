@@ -14,6 +14,8 @@ from app.agent.store.sqlstore.attachment_store import AttachmentStore
 from app.agent.repositories.attachment import AttachmentRepo
 from app.agent.store.sqlstore.approval_store import ApprovalStore
 from app.agent.store.sqlstore.tool_call_store import ToolCallStore
+from app.agent.store.vectorstore.base import VectorStore
+from app.agent.store.vectorstore.sqlite_store import SqliteVectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -24,11 +26,12 @@ class StoreRuntime:
     init_db() 按依赖顺序依次初始化各子存储。
     """
 
-    def __init__(self, db_path: str | None):
+    def __init__(self, db_path: str | None, *, vector_dimension: int = 1024):
         self.db_path = f"{db_path}training_agent.db"
         self._conversations = ConversationStore(self.db_path)
         self._experiments = ExperimentStore(self.db_path)
         self._memory_store = MemoryStore(self.db_path)
+        self._vector_store = SqliteVectorStore(self.db_path, dimension=vector_dimension)
         self._workspace_store = WorkspaceStore(self.db_path)
         self.attachment_store = AttachmentStore(self.db_path)
         self.approvals = ApprovalStore(self.db_path)
@@ -38,6 +41,7 @@ class StoreRuntime:
         await self._conversations.init_db()
         await self._experiments.init_db()
         await self._memory_store.init_db()
+        await self._vector_store.init_store()
         await self._workspace_store.init_db()
         await self.attachment_store.init_db()
         await self.approvals.init_db()
@@ -51,8 +55,13 @@ class StoreRuntime:
         return self._memory_store
 
     @property
+    def vector_store(self) -> VectorStore:
+        return self._vector_store
+
+    @property
     def conversations(self) -> ConversationRepo:
         return self._conversations
+
     @property
     def workspace(self) -> WorkSpaceRepo:
         return self._workspace_store
@@ -65,6 +74,7 @@ class StoreRuntime:
         errors = []
 
         for store in (
+                self._vector_store,
                 self._conversations,
                 self._experiments,
                 self._memory_store,

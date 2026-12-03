@@ -1,10 +1,19 @@
+from __future__ import annotations
+
+from app.agent.config import Settings, get_settings
+from app.agent.embedding.base import EmbeddingClient
 from app.agent.embedding.zhipu import ZhiPuEmbeddingClient
-from app.agent.config import get_settings
 
-settings = get_settings()
 
-def create_client():
-    if settings.embedding_model_choice == "zhipu":
-        return ZhiPuEmbeddingClient(settings.dimension,settings.zhipuai_api_key,settings.zhipu_embedding_url,settings.zhipu_embedding_model)
-    else:
-        raise NotImplementedError
+def create_client(settings: Settings | None = None) -> EmbeddingClient:
+    cfg = settings if settings is not None else get_settings()
+    if cfg.embedding_model_choice == "zhipu":
+        return ZhiPuEmbeddingClient(
+            cfg.dimension,
+            cfg.zhipuai_api_key,
+            cfg.zhipu_embedding_url,
+            cfg.zhipu_embedding_model,
+        )
+    raise NotImplementedError(
+        f"Unsupported embedding_model_choice: {cfg.embedding_model_choice!r}"
+    )

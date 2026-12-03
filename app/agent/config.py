@@ -72,13 +72,8 @@ class Settings(BaseSettings):
     max_recent_messages: int = 12
     log_dir: str = "logs"
 
-    # Pinecone 向量数据库配置
+    # 向量维度配置（须与 Embedding 模型输出维度一致）
     dimension: int = 1024
-    pinecone_api_key: str | None = None
-    cloud: str | None = None
-    region: str | None = None
-    index_name:str | None = None
-    namespace: str | None = None
 
     # sqlite3数据库配置
     sql_dir:str = ""

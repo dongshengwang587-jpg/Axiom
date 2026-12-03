@@ -24,6 +24,7 @@ from app.agent.task.core import FixTaskExecutor
 from app.agent.task.fix_generator import FixGenerator
 from app.agent.services.approval import ApprovalService
 from app.agent.services.tool_activity import ToolActivityService
+from app.agent.services.attachments import AttachmentService
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ class AppRuntime:
     memory_sync_worker: MemorySyncWorker
     approval_service: ApprovalService
     tool_activity: ToolActivityService | None = None
+    attachment_service: AttachmentService | None = None
     _tasks: list[asyncio.Task[None]] = field(default_factory=list, init=False, repr=False)
     _started: bool = field(default=False, init=False, repr=False)
     _closed: bool = field(default=False, init=False, repr=False)
@@ -168,8 +170,8 @@ def build_app(infra: InfraRuntime, domain: DomainRuntime) -> AppRuntime:
         ),
         cache_bus=cache_bus,
     )
-    pinecone_handler = make_cache_handler(domain.memory_service)
-    cache_bus.set_handler(pinecone_handler)
+    memory_cache_handler = make_cache_handler(domain.memory_service)
+    cache_bus.set_handler(memory_cache_handler)
 
     agent_consume_loop = AgentConsumeLoop(
         config=domain.work_config, tool_selection=domain.tool_selection,
@@ -190,4 +192,5 @@ def build_app(infra: InfraRuntime, domain: DomainRuntime) -> AppRuntime:
         memory_sync_worker=memory_sync_worker,
         approval_service=approval_service,
         tool_activity=tool_activity,
+        attachment_service=domain.attachment_service,
     )

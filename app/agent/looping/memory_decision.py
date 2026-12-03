@@ -37,18 +37,20 @@ class MemoryDecisionHandler:
         *,
         user_message: str,
         assistant_response: str,
-        conversation_key: str,
-        chat_id: str,
+        conversation_id: str,
         enqueue_cache: Callable[[SessionCacheEvent | SessionDeleteEvent], Awaitable[None]],
     ) -> None:
         """独立检索候选记忆并执行删除 / 插入决策。"""
 
         # 1.获取最近几轮会话，有助于提取关键有用信息
-        conversations = await self._memory_service.list_recent_messages(conversation_key)
+        conversations = await self._memory_service.list_recent_messages(conversation_id)
 
         # 2.检索与当前会话相关的记忆
         message = f"user: {user_message}\n" + f"assistant: {assistant_response}\n"
-        candidates = await self._retrieve_candidates(message)
+        candidates = await self._retrieve_candidates(
+            message,
+            conversation_id=conversation_id,
+        )
         logger.info(str(candidates))
 
         response = await self._provider.chat(
@@ -71,33 +73,47 @@ class MemoryDecisionHandler:
         memory = decision.get("memory")
         candidate_decisions = decision.get("candidate_decisions", [])
 
-        try:
-            for item in candidate_decisions:
-                if item.get("action") == "delete":
+        if memory:
+            flag = False
+            for candidate in candidate_decisions:
+                if candidate.get("action") == "NotSame":
+                    continue
+                elif candidate.get("action") == "Same":
+                    # 更新记忆的更新字段
+                    pass
+                elif candidate.get("action") == "Conflict":
                     await enqueue_cache(
                         SessionDeleteEvent(
-                            delete_ids=item["id"]
+                            delete_ids=candidate["id"]
                         )
                     )
-        except Exception:
-            logger.exception("处理候选记忆删除事件失败")
-
-        if memory:
-            await enqueue_cache(
-                SessionCacheEvent(
-                    conversation_id=conversation_key,
-                    user_message=memory,
-                    assistant_response=assistant_response,
-                    insert_assistant_response=True,
+                    flag = True
+                    break
+            if flag:
+                await enqueue_cache(
+                    SessionCacheEvent(
+                        conversation_id=conversation_id,
+                        user_message=memory,
+                        assistant_response=assistant_response,
+                        insert_assistant_response=True,
+                    )
                 )
-            )
 
-    async def _retrieve_candidates(self, query: str) -> list[dict]:
+
+    async def _retrieve_candidates(
+        self,
+        query: str,
+        *,
+        conversation_id: str | None = None,
+    ) -> list[dict]:
         if self._memory_service is None:
             return []
         try:
             results = await self._memory_service.retrieve(
-                query,query, k=_RETRIEVAL_K
+                query,
+                query,
+                k=_RETRIEVAL_K,
+                conversation_id=conversation_id,
             )
             return [
                 {"user_message": m["user_message"], "score": m["score"], "id_": m["id"]}
