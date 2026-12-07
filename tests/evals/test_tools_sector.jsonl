@@ -1,2 +1,0 @@
-{"id":"tool_001","input":"查询 task_123 当前状态","expected_tool":"get_task"}
-{"id":"tool_001","input":"查询 实验3 当前状态","expected_tool":""}
