@@ -44,7 +44,11 @@ class WebChatService:
         self.bus.subscribe_outbound(self.CHANNEL, self._on_agent_message)
 
     async def create_conversation(self, title: str = "新对话") -> ConversationDTO:
-        return await self.conversation_history.get_or_create(None, title)
+        conv = await self.conversation_history.get_or_create(None, title)
+        await self.conversation_history.cleanup_empty_workspaces(
+            exclude_conversation_id=conv.id
+        )
+        return conv
 
     async def list_conversations(self, limit: int = 50) -> list[ConversationDTO]:
         return await self.conversation_history.list_recent(
@@ -53,6 +57,9 @@ class WebChatService:
 
     async def list_messages(self, conversation_id: str) -> list[MessageDTO]:
         await self.conversation_history.get_or_create(conversation_id, "")
+        await self.conversation_history.cleanup_empty_workspaces(
+            exclude_conversation_id=conversation_id
+        )
         return await self.conversation_history.list_messages(conversation_id)
 
     async def send_message(
