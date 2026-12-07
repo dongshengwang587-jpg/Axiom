@@ -32,6 +32,7 @@ class VectorStore(ABC):
         conversation_id: str,
         embedding: Sequence[float],
         embedding_model: str = "",
+        expected_revision: int | None = None,
     ) -> bool:
         """写入或更新单条记忆的向量。"""
 

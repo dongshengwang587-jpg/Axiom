@@ -8,15 +8,10 @@ from app.agent.llm.provider import MessageBuilder
 
 tools_names = {
     "main_task_tools_names":[
-    "create_experiment","list_experiments","get_training_status",
-    "Read_file","write_file","Upload_file","Upload_status_query_tool","Upload_path_query","get_directory_tree",
-    "repair_manager_tool",
-    "list_gpus_with_sufficient_memory","list_conda_environments","list_conda_packages","start_training_in_conda","begin_verification",
+    "Read_file","write_file","get_directory_tree","get_current_workspace",
     "web_search",
-    "create_workspace","list_workspaces","get_current_workspace","delete_current_workspace",
     "CreateSandbox","DeleteSandbox","run_sandbox_command","SandboxStatus",
     ],
-    "repair_task_tools_names":["CreateSandbox","DeleteSandbox","run_sandbox_command","SandboxStatus","web_search","Read_file"]
 }
 
 class ToolSection:

@@ -109,7 +109,6 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             self.registry, SimpleNamespace(format_tools=lambda tools: tools), manager.tool_names,
         )
         self.assertEqual(len(selection.tool_select("main_task_tools_names")), 1)
-        self.assertEqual(selection.tool_select("repair_task_tools_names"), [])
         result = await self.invoke()
         self.assertTrue(result.output["success"])
         self.assertEqual(self.client.calls, [("echo", {"text": "hello"})])

@@ -168,10 +168,11 @@ class ToolActivityTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(len(preview("x" * 20000)), 12100)
 
     async def test_mutating_tool_failures_are_not_swallowed(self):
-        from unittest.mock import patch
-        from app.agent.tools.workspace_tools import DeleteCurrentWorkspaceTool
-        from app.agent.tools.repair_tools import Repair_ManagerTool
-        with patch("app.agent.tools.workspace_tools.delete_path", side_effect=OSError("denied")):
-            with self.assertRaises(OSError):
-                await DeleteCurrentWorkspaceTool().execute(None, self.context, conversation_id="c", workspace_path="unused")
-        self.assertEqual(Repair_ManagerTool().execution_error({"status": {"status": "blocked", "reason": "no evidence"}}), "no evidence")
+        from unittest.mock import AsyncMock, MagicMock
+        from app.agent.tools.file_tools import Write_File_tool
+
+        ctx = MagicMock()
+        ctx.workspace_service = MagicMock()
+        ctx.workspace_service.query_workspace = AsyncMock(side_effect=OSError("denied"))
+        with self.assertRaises(OSError):
+            await Write_File_tool().execute(ctx, self.context, conversation_id="c", file_address="a.txt", content="hi")

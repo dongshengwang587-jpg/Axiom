@@ -62,13 +62,6 @@ class Settings(BaseSettings):
     # 未配置时关闭 MCP；JSON 文件只由管理员提供，不接受模型生成配置。
     mcp_config_file: Path | None = None
 
-    # 异常监控配置
-    monitor_interval_seconds:int = 5
-    monitor_cooldown_seconds:int = 15
-    monitor_severity: str = "critical"
-    monitor_last_n: int = 30
-    monitor_channel: str = "monitor"
-
     max_recent_messages: int = 12
     log_dir: str = "logs"
 
@@ -80,9 +73,6 @@ class Settings(BaseSettings):
 
     # 工作区路径
     workspace_dir: str = "./workspace"
-
-    # 用户总工作空间地址
-    total_workspace:str = "/total_workspace"
 
     # 沙箱配置
     backend: str = "docker"

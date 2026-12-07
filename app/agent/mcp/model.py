@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Permission = Literal["read_only", "control"]
-AgentRole = Literal["main_task_tools_names", "repair_task_tools_names"]
+AgentRole = Literal["main_task_tools_names"]
 ConnectionState = Literal["disconnected", "connecting", "ready", "closing", "error"]
 
 

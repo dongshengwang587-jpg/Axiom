@@ -3,10 +3,8 @@ from __future__ import annotations
 import logging
 
 from app.agent.store.sqlstore.conversation_store import ConversationStore
-from app.agent.store.sqlstore.experiment_store import ExperimentStore
 from app.agent.store.sqlstore.memory_store import MemoryStore
 from app.agent.repositories.conversation_repo import ConversationRepo
-from app.agent.repositories.experiment import ExperimentRepo
 from app.agent.repositories.memory import MemoryRepo
 from app.agent.store.sqlstore.workspace_store import WorkspaceStore
 from app.agent.repositories.workspace_repo import WorkSpaceRepo
@@ -29,7 +27,6 @@ class StoreRuntime:
     def __init__(self, db_path: str | None, *, vector_dimension: int = 1024):
         self.db_path = f"{db_path}training_agent.db"
         self._conversations = ConversationStore(self.db_path)
-        self._experiments = ExperimentStore(self.db_path)
         self._memory_store = MemoryStore(self.db_path)
         self._vector_store = SqliteVectorStore(self.db_path, dimension=vector_dimension)
         self._workspace_store = WorkspaceStore(self.db_path)
@@ -39,16 +36,12 @@ class StoreRuntime:
 
     async def init_db(self) -> None:
         await self._conversations.init_db()
-        await self._experiments.init_db()
         await self._memory_store.init_db()
         await self._vector_store.init_store()
         await self._workspace_store.init_db()
         await self.attachment_store.init_db()
         await self.approvals.init_db()
         await self.tool_calls.init_db()
-    @property
-    def experiment(self) -> ExperimentRepo:
-        return self._experiments
 
     @property
     def memory(self) -> MemoryRepo:
@@ -76,7 +69,6 @@ class StoreRuntime:
         for store in (
                 self._vector_store,
                 self._conversations,
-                self._experiments,
                 self._memory_store,
                 self._workspace_store,
                 self.attachment_store,

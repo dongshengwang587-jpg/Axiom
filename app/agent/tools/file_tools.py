@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import asyncio
 
@@ -15,11 +15,14 @@ TEXT_SUFFIXES = {
       ".sh", ".bat", ".ps1",
   }
 
-async def _workspace_root(ctx: ToolContext, conversation_id:str) -> Path:
+async def _workspace_root(ctx: ToolContext, conversation_id: str) -> Path:
     if not conversation_id:
         raise ValueError("缺少当前会话 ID，无法访问工作区文件")
     workspace = await ctx.workspace_service.query_workspace(conversation_id)
     if workspace is None:
+        ensure = getattr(ctx.workspace_service, "ensure_workspace", None)
+        if callable(ensure) and ctx.workspace_dir:
+            return await ensure(conversation_id, ctx.workspace_dir)
         raise ValueError("当前会话尚未创建工作区")
     if workspace["conversation_id"] != conversation_id:
         raise PermissionError("工作区不属于当前会话")
@@ -163,85 +166,6 @@ class Write_File_tool(Tool):
         append_content = await asyncio.to_thread(_append_text, root, kwargs.get("file_address"), content)
         return f"{append_content}写入成功"
 
-class Upload_File_tool(Tool):
-    
-    permission = "control"
-
-    name = "Upload_file"
-
-    description = "上传文件，若上传的文件为单个文件就直接上传到工作区，若是压缩文件就先解压缩，然后上传到工作区"
-
-    parameters = {
-        "type": "object",
-        "properties": {
-            "file_address": {
-                "type": "string",
-                "description": "要被复制的文件所在的路径",
-            },
-        },
-        "required": ["file_address"],
-        "additionalProperties": False,
-    }
-
-    async def execute(self, ctx: ToolContext, run_context:RunContext, **kwargs: Any):
-        conversation_id = kwargs["conversation_id"]
-        root = await _workspace_root(ctx,conversation_id)
-        # 原文件目录地址
-        file_address = kwargs["file_address"]
-        try:
-            attach_id = await ctx.upload_service.upload_file(conversation_id=conversation_id,source_path=file_address,storage_path=str(root))
-
-            return f"文件上传成功，文件持久化记录ID为：{attach_id},并且添加记录状态已更新"
-        except Exception as e:
-            raise e
-
-class UploadStatusQueryTool(Tool):
-
-    name = "Upload_status_query_tool"
-
-    description = "查询文件上传的状态"
-
-    parameters = {
-        "type": "object",
-        "properties": {
-            "attach_id": {
-                "type": "string",
-                "description": "要被查询记得上传记录ID",
-            },
-        },
-        "required": ["attach_id"],
-        "additionalProperties": False,
-    }
-    async def execute(self, ctx: ToolContext, run_context:RunContext, **kwargs: Any):
-        attach_id = kwargs["attach_id"]
-        query_status = await ctx.upload_service.query_status(attach_id)
-        if query_status == "ready":
-            return "上传成功"
-        else:
-             return "上传失败"
-
-class Upload_Path_Tool(Tool):
-    name = "Upload_path_query"
-
-    description = "查询脚本文件被存储的绝对路径"
-
-    parameters = {
-        "type": "object",
-        "properties": {
-            "attach_id": {
-                "type": "string",
-                "description": "要被查询记得上传记录ID",
-            },
-        },
-        "required": ["attach_id"],
-        "additionalProperties": False,
-    }
-
-    async def execute(self, ctx: ToolContext, run_context:RunContext, **kwargs: Any):
-        attach_id = kwargs["attach_id"]
-        path = await ctx.upload_service.upload_path(attach_id)
-        return f"脚本文件存储的路径为：{path}"
-
 
 class GetDirectoryTreeTool(Tool):
 
@@ -306,5 +230,49 @@ def directory_tree(directory: Path) -> dict:
 
     return walk(directory)
 
+class GetCurrentWorkspaceTool(Tool):
+    name = "get_current_workspace"
+
+    description = "查询当前会话所拥有的工作区绝对地址"
+
+    metadata = {
+        "name": "get_current_workspace",
+        "summary": "查询当前会话所拥有的工作区绝对地址",
+        "keywords": ["工作区", "查询", "会话"],
+        "example": ["查询当前会话的工作区", "查询工作区信息"],
+        "requires": {},
+        "provides": {
+            "workspace_path": {
+                "type": "string",
+                "description": "工作区所在的绝对地址",
+            }
+        },
+    }
+
+    parameters = {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    }
+
+    async def execute(
+        self, ctx: ToolContext, run_context: RunContext, **kwargs: Any
+    ) -> dict[str, str]:
+        conversation_id = kwargs["conversation_id"]
+        result = await ctx.workspace_service.query_workspace(conversation_id)
+        if isinstance(result, dict):
+            return {
+                "当前会话工作区绝对地址为": result["workspace_path"],
+            }
+        return {
+            "当前会话的工作区情况": "当前会话无工作区",
+        }
+
+
 def file_tool() -> list[Tool]:
-    return [Read_File_tool(), Write_File_tool(), Upload_File_tool(),UploadStatusQueryTool(),Upload_Path_Tool(),GetDirectoryTreeTool()]
+    return [
+        Read_File_tool(),
+        Write_File_tool(),
+        GetDirectoryTreeTool(),
+        GetCurrentWorkspaceTool(),
+    ]

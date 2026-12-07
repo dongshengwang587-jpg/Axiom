@@ -79,6 +79,8 @@ class MemoryDTO:
     created_at: str | None = None
     updated_at: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    revision: int = 1
+    last_mentioned_at: str | None = None
 
 
 @dataclass(frozen=True)

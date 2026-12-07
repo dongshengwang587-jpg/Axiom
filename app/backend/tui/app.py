@@ -625,9 +625,13 @@ class TrainingAgentTUI(App):
         await self._load_conversations()
 
     async def _switch_conversation(self, conv_id: str) -> None:
+        previous_conv_id = self._conv_id
         self._save_current_draft()
         self._conv_id = conv_id
         self._restore_draft(conv_id)
+
+        if previous_conv_id and previous_conv_id != conv_id:
+            await self._conv_service.cleanup_workspace_if_empty(previous_conv_id)
 
         await self._render_conversation_messages(conv_id)
 

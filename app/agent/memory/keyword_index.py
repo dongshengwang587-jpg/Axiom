@@ -36,12 +36,17 @@ class KeywordIndex:
         self._conversation_ids: list[str] = []
         self._corpus: list[list[str]] = []
         self._bm25: BM25Okapi | None = None
+        self._generation = 0
 
     # ── 构建 / 重建 ──
 
     async def build(self) -> None:
         """从存储全量加载 memory_entries 并重建 BM25 索引。"""
-        rows = await self._store.list_all_memories()
+        while True:
+            generation = self._generation
+            rows = await self._store.list_all_memories()
+            if generation == self._generation:
+                break
         self._ids.clear()
         self._conversation_ids.clear()
         self._corpus.clear()
@@ -52,6 +57,7 @@ class KeywordIndex:
             self._corpus.append(_tokenize(row.content))
 
         self._rebuild_bm25()
+        self._generation += 1
         logger.info("BM25 index built: %d documents", len(self._ids))
 
     # ── 增量更新 ──
@@ -63,24 +69,30 @@ class KeywordIndex:
         conversation_id: str = "",
     ) -> None:
         """新增一条记忆到索引。"""
-        tokens = _tokenize(content)
-        self._ids.append(memory_id)
-        self._conversation_ids.append(conversation_id)
-        self._corpus.append(tokens)
+        self.upsert(memory_id, content, conversation_id)
 
+    def upsert(self, memory_id: str, content: str, conversation_id: str = "") -> None:
+        self.apply_changes([(memory_id, content, conversation_id)], [])
+
+    def apply_changes(
+        self, upserts: list[tuple[str, str, str]], removals: list[str],
+    ) -> None:
+        """按 ID 覆盖；一次批次只重建一次索引，重复执行不会产生重复条目。"""
+        replacements = {mid: (content, cid) for mid, content, cid in upserts}
+        removed = set(removals) | set(replacements)
+        rows = [(mid, cid, tokens) for mid, cid, tokens in
+                zip(self._ids, self._conversation_ids, self._corpus, strict=True)
+                if mid not in removed]
+        rows.extend((mid, cid, _tokenize(content)) for mid, (content, cid) in replacements.items())
+        self._ids = [r[0] for r in rows]
+        self._conversation_ids = [r[1] for r in rows]
+        self._corpus = [r[2] for r in rows]
         self._rebuild_bm25()
-        logger.debug("BM25 index add: %s", memory_id)
+        self._generation += 1
 
     def remove(self, memory_id: str) -> None:
         """从索引中移除一条记忆。"""
-        try:
-            idx = self._ids.index(memory_id)
-            del self._ids[idx]
-            del self._conversation_ids[idx]
-            del self._corpus[idx]
-            self._rebuild_bm25()
-        except ValueError:
-            pass
+        self.apply_changes([], [memory_id])
 
     # ── 检索 ──
 

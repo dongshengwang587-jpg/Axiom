@@ -19,9 +19,6 @@ from app.agent.memory.cache_handler import make_cache_handler
 from app.agent.bus.cache_bus import CacheBus
 from app.agent.bus.queue import MessageBus
 from app.agent.services.conversation import ConversationService
-from app.agent.orchestration.fix_orchestrator import build_repair_factory
-from app.agent.task.core import FixTaskExecutor
-from app.agent.task.fix_generator import FixGenerator
 from app.agent.services.approval import ApprovalService
 from app.agent.services.tool_activity import ToolActivityService
 from app.agent.services.attachments import AttachmentService
@@ -77,30 +74,54 @@ class AppRuntime:
             if error is not None:
                 raise error
 
-    async def close(self) -> None:
-        """停止后台任务并在任务结束后关闭持久化资源。"""
+    async def close(self, *, shutdown_timeout: float = 3.0) -> None:
+        """按依赖顺序优雅停止后台任务：先停新任务，再排空已接收记忆事件，最后停索引同步。"""
         if self._closed:
             return
 
+        # 1. 停止接收新请求
         self.agent_consume_loop.stop()
-        self.cache_bus.stop()
-        self.memory_sync_worker.stop()
         self.bus.stop()
 
-        tasks = self._tasks
-        for task in tasks:
-            if not task.done():
-                task.cancel()
+        tasks = list(self._tasks)
+        by_name = {task.get_name(): task for task in tasks}
+        agent_and_bus = [
+            task
+            for name in ("agent-worker", "message-bus-dispatch")
+            if (task := by_name.get(name)) is not None
+        ]
+        cache_task = by_name.get("cache-bus")
+        sync_task = by_name.get("memory-sync-worker")
+        others = [
+            task
+            for task in tasks
+            if task not in agent_and_bus and task is not cache_task and task is not sync_task
+        ]
 
         errors: list[Exception] = []
-        if tasks:
-            results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        # 2. 停止 Agent 主循环与消息分发
+        for task in agent_and_bus + others:
+            if not task.done():
+                task.cancel()
+        if agent_and_bus or others:
+            results = await asyncio.gather(*(agent_and_bus + others), return_exceptions=True)
             errors.extend(
                 result
                 for result in results
                 if isinstance(result, Exception)
                 and not isinstance(result, asyncio.CancelledError)
             )
+
+        # 3. 停止 CacheBus 新扫描，并有界等待已接收事件完成落库
+        self.cache_bus.stop()
+        if cache_task is not None:
+            errors.extend(await self._await_or_cancel(cache_task, timeout=shutdown_timeout))
+
+        # 4. 停止索引同步 Worker，并有界等待当前轮次结束
+        self.memory_sync_worker.stop()
+        if sync_task is not None:
+            errors.extend(await self._await_or_cancel(sync_task, timeout=shutdown_timeout))
 
         self._tasks = []
         await self.approval_service.close()
@@ -109,6 +130,28 @@ class AppRuntime:
 
         if errors:
             raise ExceptionGroup("Errors occurred while closing AppRuntime", errors)
+
+    @staticmethod
+    async def _await_or_cancel(
+        task: asyncio.Task[None],
+        *,
+        timeout: float,
+    ) -> list[Exception]:
+        if not task.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(task), timeout=timeout)
+            except asyncio.TimeoutError:
+                task.cancel()
+            except asyncio.CancelledError:
+                if not task.cancelled():
+                    raise
+            except Exception:
+                # 下方统一收集该任务错误，不能跳过其余 Worker 和审批服务的清理。
+                pass
+        result = (await asyncio.gather(task, return_exceptions=True))[0]
+        if isinstance(result, Exception) and not isinstance(result, asyncio.CancelledError):
+            return [result]
+        return []
 
 
 def build_app(infra: InfraRuntime, domain: DomainRuntime) -> AppRuntime:
@@ -126,29 +169,6 @@ def build_app(infra: InfraRuntime, domain: DomainRuntime) -> AppRuntime:
         context=domain.react_context,
     )
 
-    fix_generator = FixGenerator(
-        executor=executor,
-        tool_selection=domain.tool_selection,
-        response_format_repair=domain.response_format_repairer,
-        context=domain.fix_task_context,
-        max_iterations=5
-    )
-
-    fix_task_executor = FixTaskExecutor(
-        executor=executor,
-        tool_selection=domain.tool_selection,
-        response_format_repair=domain.response_format_repairer,
-        context=domain.fix_task_context,
-        max_iterations=5
-    )
-
-    factory = build_repair_factory(
-        fix_generator=fix_generator,
-        fix_executor=fix_task_executor,
-    )
-
-    domain.tools.update_context(factory)
-
     # 构建消息总线
     bus = MessageBus()
     approval_service = ApprovalService(
@@ -158,8 +178,12 @@ def build_app(infra: InfraRuntime, domain: DomainRuntime) -> AppRuntime:
     domain.tools.set_approval_service(approval_service)
     tool_activity = ToolActivityService(infra.store.tool_calls, bus)
     domain.tools.set_activity_service(tool_activity)
-    # 构建记忆一致性总线
-    cache_bus = CacheBus()
+    # 构建记忆一致性总线（入队即持久化，支持重启恢复与失败退避）
+    cache_bus = CacheBus(
+        save_event=infra.store.memory.save_decision_event,
+        list_pending_events=infra.store.memory.list_pending_decisions,
+        fail_event=infra.store.memory.fail_decision_event,
+    )
 
     worker_deps = AgentWorkerDeps(
         bus=bus,
@@ -184,6 +208,7 @@ def build_app(infra: InfraRuntime, domain: DomainRuntime) -> AppRuntime:
         domain.memory_retry_service,
         interval_seconds=60.0,
     )
+    domain.memory_service.on_index_work = memory_sync_worker.notify
     return AppRuntime(
         conversation_service=domain.conversation_service,
         bus=bus,
