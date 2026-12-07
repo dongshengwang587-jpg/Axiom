@@ -104,7 +104,7 @@ class ToolRegistry:
             "run_id": origin.run_id if origin else run_context.run_id,
             "channel": origin.channel if origin else "", "conversation_id": conversation_id,
             "execution_id": run_context.run_id,
-            "node_id": run_context.repair.node_id if run_context.repair else None,
+            "node_id": None,
             "arguments": preview(arguments), "result": None, "error": None,
             "created_at": utcnow(), "revision": 0,
         }
@@ -213,9 +213,3 @@ class ToolRegistry:
                 output={"success": False, "error": str(exc)},
                 duration_ms=duration_ms,
             )
-
-    def update_context(self, repair_orchestrator_factory) -> None:
-        self._ctx = replace(
-            self._ctx,
-            repair_orchestrator_factory=repair_orchestrator_factory,
-        )

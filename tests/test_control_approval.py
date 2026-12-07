@@ -212,7 +212,7 @@ async def test_nested_contexts_inherit_origin_without_cross_run_leakage(system):
     async def child(origin):
         with bind_origin(origin):
             await asyncio.sleep(0)
-            context = RunContext(True, "node")
+            context = RunContext()
             return context.origin
     other = replace(system.origin, channel="tui", run_id="run-b")
     assert await asyncio.gather(child(system.origin), child(other)) == [system.origin, other]
@@ -433,9 +433,9 @@ async def test_runtime_shutdown_cleans_pending_waiters_and_children(system):
 def test_builtin_mutating_tools_require_approval():
     from app.agent.plugin.builtin import create_builtin_plugin
     from app.agent.plugin.base import PluginRegistry
-    registry = ToolRegistry(ToolContext("", None, None, None))
+    registry = ToolRegistry(ToolContext("", None))
     create_builtin_plugin().register(PluginRegistry(tools=registry))
     control = {item["name"] for item in registry.get_tool_schemas(permissions={"control"})}
-    assert {"write_file", "Upload_file", "create_workspace", "delete_current_workspace", "create_experiment",
-            "start_training_in_conda", "repair_manager_tool", "CreateSandbox", "DeleteSandbox", "run_sandbox_command"} <= control
+    assert {"write_file", "CreateSandbox", "DeleteSandbox", "run_sandbox_command"} <= control
     assert "SandboxStatus" not in control
+    assert "get_current_workspace" not in control

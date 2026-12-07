@@ -20,7 +20,7 @@ class AgentExecutor:
     async def execute(self,context:Messages, tools:list[dict[str,Any]], max_iterations: int, conversation_id:str,response_format:dict[str,Any],*, run_context:RunContext | None,):
 
         if run_context is None:
-            run_context = RunContext(False)
+            run_context = RunContext()
 
         if max_iterations <= 0:
             raise ValueError("max_iterations must be > 0")

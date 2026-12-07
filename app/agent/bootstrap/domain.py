@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from app.agent.llm.provider import MessageBuilder
-from app.agent.context.context import ReactContextUpdater, FixTskContextBuilder, MainTaskContextBuilder
+from app.agent.context.context import ReactContextUpdater, MainTaskContextBuilder
 from app.agent.plugin.base import PluginRegistry
 from app.agent.plugin.loader import load_plugins
 from app.agent.services.conversation import ConversationService
-from app.agent.services.experiment_query import ExperimentQueryService
 from app.agent.tools.context import ToolContext
 from app.agent.tools.tool_registry import ToolRegistry
 from app.agent.memory.memory import MemoryService, build_memory_service
@@ -15,7 +14,6 @@ from app.agent.bootstrap.infra import InfraRuntime
 from app.agent.memory.retry import MemoryRetryService
 from app.agent.llm.response_validator import LLMResponseValidator
 from app.agent.services.workspace import WorkSpaceService
-from app.agent.services.file_upload import UploadFileService
 from app.agent.services.attachments import AttachmentService
 from app.agent.tools.tool_section import ToolSection
 from app.agent.llm.reponse_format_repair import ResponseFormatRepairer
@@ -41,9 +39,7 @@ class DomainRuntime:
         "memory_retry_service",
         "react_context",
         "context",
-        "fix_task_context",
         "conversation_service",
-        "experiment_query",
         "training_diagnosis",
         "control_service",
         "approval_service",
@@ -63,9 +59,7 @@ class DomainRuntime:
         memory_retry_service:MemoryRetryService,
         react_context: ReactContextUpdater,
         context:MainTaskContextBuilder,
-        fix_task_context: FixTskContextBuilder,
         conversation_service: ConversationService,
-        experiment_query: ExperimentQueryService,
         response_format_repairer: ResponseFormatRepairer,
         tool_selection: ToolSection,
         work_config:AgentWorkerConfig,
@@ -79,9 +73,7 @@ class DomainRuntime:
         self.memory_retry_service = memory_retry_service
         self.react_context = react_context
         self.context = context
-        self.fix_task_context = fix_task_context
         self.conversation_service = conversation_service
-        self.experiment_query = experiment_query
         self.response_format_repairer = response_format_repairer
         self.tool_selection = tool_selection
         self.work_config = work_config
@@ -102,12 +94,10 @@ class DomainRuntime:
 
 async def build_domain(infra: "InfraRuntime") -> DomainRuntime:
     mcp_config = load_mcp_config(getattr(infra.settings, "mcp_config_file", None))
-    experiment_query = ExperimentQueryService(
-        experiments=infra.store.experiment,
+    workspace = WorkSpaceService(
+        workspace_repo=infra.store.workspace,
+        workspace_dir=infra.settings.workspace_dir,
     )
-    workspace = WorkSpaceService(workspace_repo=infra.store.workspace)
-
-    upload_service = UploadFileService(attachment=infra.store.attachment)
 
     memory_service = build_memory_service(
         memory_repo=infra.store.memory,
@@ -129,14 +119,11 @@ async def build_domain(infra: "InfraRuntime") -> DomainRuntime:
         provider=infra.provider,
     )
 
-    fix_task_context = FixTskContextBuilder(
-        infra.provider,
-    )
-
     memory_retry_service = MemoryRetryService(
         memory_repo=infra.store.memory,
         vector_store=memory_service.vector_store,
         embedding=infra.embedding,
+        keyword_index=memory_service.keyword_index,
     )
 
     validator = LLMResponseValidator()
@@ -159,10 +146,8 @@ async def build_domain(infra: "InfraRuntime") -> DomainRuntime:
 
     tool_ctx = ToolContext(
         workspace_dir=infra.settings.workspace_dir,
-        experiment_query=experiment_query,
         workspace_service=workspace,
-        upload_service=upload_service,
-        sandbox_manager=sandbox_manager
+        sandbox_manager=sandbox_manager,
     )
 
     tools = ToolRegistry(ctx=tool_ctx)
@@ -189,7 +174,11 @@ async def build_domain(infra: "InfraRuntime") -> DomainRuntime:
         ),
     )
 
-    conversation_service = ConversationService(infra.store.conversations)
+    conversation_service = ConversationService(
+        infra.store.conversations,
+        workspace_service=workspace,
+        attachment_repo=infra.store.attachment,
+    )
     runtime = DomainRuntime(
         tools=tools,
         provider=infra.provider,
@@ -197,12 +186,10 @@ async def build_domain(infra: "InfraRuntime") -> DomainRuntime:
         memory_retry_service=memory_retry_service,
         react_context=react_context,
         context=context,
-        fix_task_context=fix_task_context,
         conversation_service=conversation_service,
         attachment_service=AttachmentService(
             infra.store.attachment, workspace, conversation_service, infra.settings.workspace_dir,
         ),
-        experiment_query=experiment_query,
         response_format_repairer=response_format_repairer,
         tool_selection=tool_selection,
         work_config=worker_config,
