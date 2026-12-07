@@ -13,6 +13,9 @@ from app.agent.bus.events.chat_events import (  # noqa: F401
     OutboundEvent,
 )
 from app.agent.bus.events.memory_events import (  # noqa: F401
+    MemoryCandidateSnapshot,
+    MemoryDecisionEvent,
     SessionCacheEvent,
     SessionDeleteEvent,
+    SessionUpdateEvent,
 )

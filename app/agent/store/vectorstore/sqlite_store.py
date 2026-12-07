@@ -15,12 +15,12 @@ import aiosqlite
 
 from app.agent.llm.errors import VectorStoreUnavailableError
 from app.agent.store.sqlstore.base import (
-    MEMORY_SCHEMA,
     _JsonStore,
     _json_loads,
     _utcnow,
 )
 from app.agent.store.vectorstore.base import VectorMatch, VectorStore
+from app.agent.store.sqlstore.memory_schema import migrate_memory_schema
 
 try:
     import numpy as _np
@@ -119,6 +119,7 @@ class SqliteVectorStore(_JsonStore, VectorStore):
         async with self._lock:
             conn = await self._get_conn()
             try:
+                await conn.execute("BEGIN IMMEDIATE")
                 yield conn
                 await conn.commit()
             except BaseException:
@@ -127,8 +128,8 @@ class SqliteVectorStore(_JsonStore, VectorStore):
 
     async def init_store(self) -> None:
         try:
-            async with self._tx() as conn:
-                await conn.executescript(MEMORY_SCHEMA)
+            async with self._lock:
+                await migrate_memory_schema(await self._get_conn())
         except aiosqlite.Error as exc:
             raise VectorStoreUnavailableError(
                 f"Failed to initialize SQLite vector store: {exc}"
@@ -141,6 +142,7 @@ class SqliteVectorStore(_JsonStore, VectorStore):
         conversation_id: str,
         embedding: Sequence[float],
         embedding_model: str = "",
+        expected_revision: int | None = None,
     ) -> bool:
         if not memory_id or not conversation_id:
             logger.warning("Skipping vector upsert due to empty memory_id or conversation_id")
@@ -160,17 +162,26 @@ class SqliteVectorStore(_JsonStore, VectorStore):
 
         try:
             async with self._tx() as conn:
-                await conn.execute(
+                cursor = await conn.execute(
                     "INSERT INTO memory_vectors "
-                    "(memory_id, conversation_id, embedding, embedding_dim, embedding_model, updated_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?) "
+                    "(memory_id, conversation_id, embedding, embedding_dim, embedding_model, updated_at, memory_revision) "
+                    "SELECT id, conversation_id, ?, ?, ?, ?, revision FROM memory_entries "
+                    "WHERE id = ? AND conversation_id = ? AND status = 'active' "
+                    "AND (? IS NULL OR revision = ?) "
                     "ON CONFLICT(memory_id) DO UPDATE SET "
                     "conversation_id = excluded.conversation_id, "
                     "embedding = excluded.embedding, "
                     "embedding_dim = excluded.embedding_dim, "
                     "embedding_model = excluded.embedding_model, "
+                    "memory_revision = excluded.memory_revision, "
                     "updated_at = excluded.updated_at",
-                    (memory_id, conversation_id, blob, dim, embedding_model or "", now),
+                    (blob, dim, embedding_model or "", now, memory_id, conversation_id,
+                     expected_revision, expected_revision),
+                )
+                if not cursor.rowcount:
+                    return False
+                await conn.execute(
+                    "UPDATE memory_entries SET vector_sync_status = 'synced' WHERE id = ?", (memory_id,),
                 )
             return True
         except aiosqlite.Error as exc:
@@ -200,7 +211,8 @@ class SqliteVectorStore(_JsonStore, VectorStore):
             return []
 
         dim = len(query_norm)
-        clauses = ["m.status = 'active'", "v.embedding_dim = ?"]
+        clauses = ["m.status = 'active'", "v.embedding_dim = ?",
+                   "v.memory_revision = m.revision", "v.conversation_id = m.conversation_id"]
         params: list[Any] = [dim]
 
         if conversation_id is not None:
@@ -215,7 +227,7 @@ class SqliteVectorStore(_JsonStore, VectorStore):
 
         sql = (
             "SELECT v.memory_id, v.conversation_id, v.embedding, "
-            "m.content, m.memory_type, m.metadata_json, m.created_at "
+            "m.content, m.memory_type, m.metadata_json, m.created_at, m.revision "
             "FROM memory_vectors AS v "
             "INNER JOIN memory_entries AS m ON m.id = v.memory_id "
             f"WHERE {' AND '.join(clauses)}"
@@ -253,6 +265,7 @@ class SqliteVectorStore(_JsonStore, VectorStore):
             meta["content"] = content
             meta["conversation_id"] = str(row["conversation_id"])
             meta["memory_type"] = str(row["memory_type"])
+            meta["revision"] = row["revision"]
             if row["created_at"] is not None:
                 meta.setdefault("create_time", str(row["created_at"]))
 

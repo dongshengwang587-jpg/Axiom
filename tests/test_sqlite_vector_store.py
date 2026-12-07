@@ -188,8 +188,8 @@ def test_sqlite_vector_store_invalid_vectors_and_pure_python_fallback(
         try:
             await memory_store.init_db()
             await vector_store.init_store()
-            await memory_store.add_memory("conv-1", "a", memory_id="m1")
-            await memory_store.add_memory("conv-1", "b", memory_id="m2")
+            await memory_store.add_memory("conv-1", "a", memory_type="experiment_fact", memory_id="m1")
+            await memory_store.add_memory("conv-1", "b", memory_type="experiment_fact", memory_id="m2")
 
             # 无效向量拒绝写入
             assert not await vector_store.upsert_embedding(
@@ -258,12 +258,12 @@ def test_memory_service_end_to_end_isolation_and_retry(tmp_path: Path) -> None:
             await service.init_service()
 
             # conv-1 写入正常记忆
-            m1_id = await service.add_memory("conv-1", "batch_size 设为 64", "已确认", "episode")
+            m1_id = await service.add_memory("conv-1", "batch_size 设为 64", "experiment_fact")
             # conv-2 写入同样语义的记忆（验证不会串会话）
-            await service.add_memory("conv-2", "batch_size 设为 128", "已确认", "episode")
+            await service.add_memory("conv-2", "batch_size 设为 128", "experiment_fact")
             # conv-1 写入时 Embedding API 暂时失败 -> 保持 pending，但 BM25 仍可查到
             m_pending_id = await service.add_memory(
-                "conv-1", "dropout 调整为 0.2", "好的", "episode"
+                "conv-1", "dropout 调整为 0.2", "experiment_fact"
             )
 
             pending_row = await runtime.memory.get_memory(m_pending_id)
@@ -277,18 +277,19 @@ def test_memory_service_end_to_end_isolation_and_retry(tmp_path: Path) -> None:
             assert [hit["id"] for hit in conv1_hits] == [m1_id]
             assert conv1_hits[0]["source"] == "vector+bm25"
 
-            # Embedding API 恢复后，MemoryRetryService 补算并落库本地 SQLite 向量
+            # Embedding API 恢复后，MemoryRetryService 消费 memory_index_jobs 补算并落库本地 SQLite 向量
             embedding.fail_texts.clear()
             retry_service = MemoryRetryService(
                 memory_repo=runtime.memory,
                 vector_store=runtime.vector_store,
                 embedding=embedding,
+                keyword_index=service.keyword_index,
                 max_attempts=2,
                 initial_backoff_seconds=0.0,
             )
             retry_result = await retry_service.retry_pending_and_failed()
-            assert retry_result.scanned == 1
-            assert retry_result.synced == 1
+            assert retry_result.scanned >= 1
+            assert retry_result.synced == retry_result.scanned
             assert retry_result.failed == 0
 
             synced_row = await runtime.memory.get_memory(m_pending_id)
@@ -385,7 +386,9 @@ def test_sqlite_vector_store_concurrent_upserts(tmp_path: Path) -> None:
             await memory_store.init_db()
             await vector_store.init_store()
             for i in range(12):
-                await memory_store.add_memory("conv-1", f"mem-{i}", memory_id=f"m-{i}")
+                await memory_store.add_memory(
+                    "conv-1", f"mem-{i}", memory_type="experiment_fact", memory_id=f"m-{i}"
+                )
 
             results = await asyncio.gather(
                 *[

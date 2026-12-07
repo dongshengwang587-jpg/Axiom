@@ -180,6 +180,9 @@ CREATE TABLE IF NOT EXISTS memory_entries (
     metadata_json TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'superseded', 'deleted')),
     vector_sync_status TEXT NOT NULL DEFAULT 'pending' CHECK (vector_sync_status IN ('pending', 'synced', 'failed')), 
+    revision INTEGER NOT NULL DEFAULT 1,
+    last_mentioned_at TEXT,
+    superseded_by TEXT,
     created_at    TEXT NOT NULL,
     updated_at    TEXT NOT NULL
 );
@@ -193,6 +196,7 @@ CREATE TABLE IF NOT EXISTS memory_vectors (
     embedding       BLOB NOT NULL,
     embedding_dim   INTEGER NOT NULL CHECK (embedding_dim > 0),
     embedding_model TEXT NOT NULL DEFAULT '',
+    memory_revision INTEGER NOT NULL DEFAULT 1,
     updated_at      TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_mem_vec_conv_dim ON memory_vectors(conversation_id, embedding_dim);
@@ -284,7 +288,7 @@ class _JsonStore:
         try:
             yield conn
             await conn.commit()
-        except Exception:
+        except BaseException:
             await conn.rollback()
             raise
 

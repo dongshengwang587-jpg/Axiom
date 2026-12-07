@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Protocol, runtime_checkable
 
 from app.agent.domain.dto import MemoryDTO
+from app.agent.domain.memory_decision import MemoryApplyResult, MemoryDecisionEvent, MemoryIndexJob
 
 
 @runtime_checkable
@@ -12,9 +13,9 @@ class MemoryRepo(Protocol):
     async def add_memory(
         self,
         conversation_id: str,
-        content: str,
+        memory_content: str,
         *,
-        memory_type: str = "fact",
+        memory_type: str,
         metadata: dict[str, Any] | None = None,
         memory_id: str,
     ) -> str: ...
@@ -32,9 +33,23 @@ class MemoryRepo(Protocol):
             self,
             memory_id: str,
             vector_sync_status: str,
+            *, expected_revision: int | None = None,
     ) -> bool: ...
     async def list_all_memories(self) -> list[MemoryDTO]: ...
     async def search_by_text(self, keyword: str, limit: int = 20) -> list[MemoryDTO]: ...
     async def list_recent_messages(
         self, conversation_id: str, limit: int = 12
     ) -> list[MemoryDTO]: ...
+
+    async def save_decision_event(self, event: MemoryDecisionEvent) -> None: ...
+    async def list_pending_decisions(self, limit: int = 100) -> list[MemoryDecisionEvent]: ...
+    async def apply_decision(self, event: MemoryDecisionEvent) -> MemoryApplyResult: ...
+    async def fail_decision_event(
+        self, event_id: str, error: str, *, retryable: bool, max_attempts: int = 5,
+    ) -> None: ...
+    async def list_pending_index_jobs(self, limit: int = 100) -> list[MemoryIndexJob]: ...
+    async def finish_index_job(self, job_id: str) -> None: ...
+    async def fail_index_job(
+        self, job_id: str, error: str, *, max_attempts: int = 8,
+        retry_delay: float | None = None,
+    ) -> None: ...
