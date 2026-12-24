@@ -1,0 +1,115 @@
+/* Inline source citation pills and hover preview card for assistant replies. */
+.citation-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: baseline;
+  margin: 0 2px 0 6px;
+  padding: 1px 9px 2px 7px;
+  border-radius: 999px;
+  background: #eceee7;
+  color: #4a5143 !important;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.55;
+  text-decoration: none !important;
+  white-space: nowrap;
+  transform: translateY(-1px);
+  transition: background-color .14s ease, color .14s ease;
+}
+
+.citation-pill:hover,
+.citation-pill:focus-visible {
+  background: #dfe3d6;
+  color: #272d21 !important;
+}
+
+.citation-pill-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: #3f4638;
+}
+
+.citation-pill-icon svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.citation-popover {
+  position: fixed;
+  z-index: 60;
+  width: min(350px, calc(100vw - 24px));
+  padding: 14px 16px 15px;
+  border: 1px solid #e2e4da;
+  border-radius: 16px;
+  background: #fffffc;
+  box-shadow: 0 14px 36px rgba(45, 51, 38, 0.14), 0 2px 8px rgba(45, 51, 38, 0.05);
+  color: #2f3529;
+  text-decoration: none;
+  display: block;
+}
+
+.citation-popover[hidden] {
+  display: none;
+}
+
+.citation-popover-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #4d5446;
+}
+
+.citation-popover-site .citation-pill-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.citation-popover-site .citation-pill-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.citation-popover-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.45;
+  color: #23281e;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.citation-popover-snippet {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #6a7062;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.citation-popover-url {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #84897c;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
