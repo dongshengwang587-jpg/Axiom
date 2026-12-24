@@ -49,7 +49,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "tui":
         # 延迟导入，避免仅查看帮助或启动 Web 时加载 TUI 依赖。
-        from app.backend.tui.scripts.run_tui import main as run_tui
+        from backend.app.entrance.tui.scripts.run_tui import main as run_tui
 
         asyncio.run(run_tui())
         return 0
@@ -58,7 +58,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         import uvicorn
 
         uvicorn.run(
-            "app.backend.web.main:app",
+            "app.entrance.web.main:app",
             host=args.host,
             port=args.port,
             reload=args.reload,

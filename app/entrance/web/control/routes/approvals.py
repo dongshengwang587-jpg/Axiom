@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from app.agent.domain.approval import ApprovalConflict
-from app.backend.web.service.service_container import BackendServices, get_services
+from app.entrance.web.service.service_container import BackendServices, get_services
 
 
 router = APIRouter(prefix="/conversations/v1/conversations", tags=["approvals"])

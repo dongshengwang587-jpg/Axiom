@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFil
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
-from app.backend.web.service.service_container import BackendServices, get_services
+from app.entrance.web.service.service_container import BackendServices, get_services
 from app.agent.bus.events import ApprovalEvent, ToolCallEvent
 from app.agent.services.attachments import AttachmentError, MAX_MESSAGE_ATTACHMENTS
 

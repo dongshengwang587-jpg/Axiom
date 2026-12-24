@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.log.logconfig import setup_logging
 from app.agent.config import get_settings
 from app.agent.bootstrap import create_app
-from app.backend.tui.app import TrainingAgentTUI
+from app.entrance.tui.app import TrainingAgentTUI
 
 
 async def main() -> None:

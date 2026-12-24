@@ -11,11 +11,18 @@ from app.agent.repositories.workspace_repo import WorkSpaceRepo
 from app.agent.store.sqlstore.attachment_store import AttachmentStore
 from app.agent.repositories.attachment import AttachmentRepo
 from app.agent.store.sqlstore.approval_store import ApprovalStore
+from app.agent.store.sqlstore.auth_store import AuthStore
 from app.agent.store.sqlstore.tool_call_store import ToolCallStore
 from app.agent.store.vectorstore.base import VectorStore
 from app.agent.store.vectorstore.sqlite_store import SqliteVectorStore
 
 logger = logging.getLogger(__name__)
+
+
+def database_path(sql_dir: str | None) -> str:
+    """SQL_DIR 是包含末尾路径分隔符的目录前缀。"""
+    return f"{sql_dir or ''}training_agent.db"
+
 
 class StoreRuntime:
     """按业务域聚合各 Store，对外只暴露 Repo 接口。
@@ -25,13 +32,14 @@ class StoreRuntime:
     """
 
     def __init__(self, db_path: str | None, *, vector_dimension: int = 1024):
-        self.db_path = f"{db_path}training_agent.db"
+        self.db_path = database_path(db_path)
         self._conversations = ConversationStore(self.db_path)
         self._memory_store = MemoryStore(self.db_path)
         self._vector_store = SqliteVectorStore(self.db_path, dimension=vector_dimension)
         self._workspace_store = WorkspaceStore(self.db_path)
         self.attachment_store = AttachmentStore(self.db_path)
         self.approvals = ApprovalStore(self.db_path)
+        self.auth = AuthStore(self.db_path)
         self.tool_calls = ToolCallStore(self.db_path)
 
     async def init_db(self) -> None:
@@ -41,6 +49,7 @@ class StoreRuntime:
         await self._workspace_store.init_db()
         await self.attachment_store.init_db()
         await self.approvals.init_db()
+        await self.auth.init_db()
         await self.tool_calls.init_db()
 
     @property
@@ -73,6 +82,7 @@ class StoreRuntime:
                 self._workspace_store,
                 self.attachment_store,
                 self.approvals,
+                self.auth,
                 self.tool_calls,
         ):
             try:

@@ -21,7 +21,7 @@ from app.agent.looping.core import AgentConsumeLoop
 from app.agent.services.conversation import ConversationService
 from app.agent.bootstrap.app import AppRuntime
 from app.agent.services.approval import ApprovalService
-from app.backend.tui.approval_screen import ApprovalPage
+from app.entrance.tui.approval_screen import ApprovalPage
 
 logger = logging.getLogger(__name__)
 

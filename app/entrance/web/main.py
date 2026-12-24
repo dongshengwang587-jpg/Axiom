@@ -4,11 +4,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.backend.web.control.routes import approvals, conversations
+from app.entrance.web.control.routes import approvals, auth, conversations
 from app.agent.bootstrap import create_app
 from app.log.logconfig import setup_logging
 from app.agent.config import get_settings
-from app.backend.web.service.service_container import build_backend_services
+from app.entrance.web.service.service_container import build_backend_services
 
 settings = get_settings()
 
@@ -26,3 +26,4 @@ app = FastAPI(lifespan=lifespan)
 
 app.include_router(conversations.router)
 app.include_router(approvals.router)
+app.include_router(auth.router)

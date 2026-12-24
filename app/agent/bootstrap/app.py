@@ -20,6 +20,7 @@ from app.agent.bus.cache_bus import CacheBus
 from app.agent.bus.queue import MessageBus
 from app.agent.services.conversation import ConversationService
 from app.agent.services.approval import ApprovalService
+from app.agent.services.auth import AuthService
 from app.agent.services.tool_activity import ToolActivityService
 from app.agent.services.attachments import AttachmentService
 
@@ -37,6 +38,7 @@ class AppRuntime:
     approval_service: ApprovalService
     tool_activity: ToolActivityService | None = None
     attachment_service: AttachmentService | None = None
+    auth_service: AuthService | None = None
     _tasks: list[asyncio.Task[None]] = field(default_factory=list, init=False, repr=False)
     _started: bool = field(default=False, init=False, repr=False)
     _closed: bool = field(default=False, init=False, repr=False)
@@ -218,4 +220,5 @@ def build_app(infra: InfraRuntime, domain: DomainRuntime) -> AppRuntime:
         approval_service=approval_service,
         tool_activity=tool_activity,
         attachment_service=domain.attachment_service,
+        auth_service=AuthService(infra.store.auth),
     )

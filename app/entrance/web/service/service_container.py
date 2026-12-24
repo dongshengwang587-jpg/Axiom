@@ -5,8 +5,9 @@ from typing import TYPE_CHECKING
 
 from fastapi import Request
 
-from app.backend.web.service.conversations import WebChatService
+from app.entrance.web.service.conversations import WebChatService
 from app.agent.services.approval import ApprovalService
+from app.agent.services.auth import AuthService
 from app.agent.services.tool_activity import ToolActivityService
 
 if TYPE_CHECKING:
@@ -18,6 +19,7 @@ class BackendServices:
   conversations: WebChatService
   approvals: ApprovalService
   tool_activity: ToolActivityService | None = None
+  auth: AuthService | None = None
 
 def build_backend_services(runtime:AppRuntime):
   return BackendServices(
@@ -28,6 +30,7 @@ def build_backend_services(runtime:AppRuntime):
       ),
       approvals=runtime.approval_service,
       tool_activity=runtime.tool_activity,
+      auth=runtime.auth_service,
   )
 
 def get_services(request: Request) -> BackendServices:

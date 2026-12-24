@@ -87,6 +87,19 @@ python -m app.main web --host 127.0.0.1 --port 8000
 
 启动后可访问 `http://127.0.0.1:8000/docs` 查看交互式 OpenAPI 文档。
 
+### Web 注册与登录
+
+在登录页点击「立即注册」，或在后端项目根目录运行 `python -m app.entrance.web.create_user alice`。用户名可以是邮箱，密码须为 12 至 256 个字符，不能全为空格。系统不预置账号，重复创建不会覆盖原密码。
+
+| 请求 | 功能 |
+|---|---|
+| `POST /auth/v1/register` | 提交 JSON `{"username":"alice","password":"<新密码>"}`，成功返回 201 和用户 ID、用户名。重复用户名返回 409，格式错误返回 422。注册后需登录 |
+| `POST /auth/v1/login` | 提交 JSON `{"username":"alice","password":"<创建时设置的密码>"}`，成功后返回用户 ID 和用户名，并设置有效期 12 小时的 HttpOnly Cookie |
+| `GET /auth/v1/me` | 携带登录 Cookie 查看当前账号，未登录或过期时返回 401 |
+| `POST /auth/v1/logout` | 注销当前 Cookie 对应的登录会话，返回 204 |
+
+可在同一浏览器的 `/docs` 中依次测试这四个接口。账号和登录会话存放在 `training_agent.db` 的 `users` 和 `auth_sessions` 表中。注册接口允许自行创建账号，聊天、文件和审批接口尚未按账号限制访问。服务请仅在本机使用。
+
 **启动终端界面（Textual TUI）：**
 
 ```bash
