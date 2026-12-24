@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f6f7" />
+  <meta name="description" content="Axiom 实验工作台" />
+  <title>Axiom · 实验工作台</title>
+</head>
+<body data-active-view="chat" data-mode="general">
+  <p class="session-status" id="session-status" role="status">正在确认登录状态…</p>
+  <div class="app-shell" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-name" data-assistant-name>Axiom</div>
+        <button class="icon-button sidebar-collapse" id="collapse-sidebar" type="button" aria-label="收起侧栏" aria-controls="sidebar" title="收起侧栏"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+      </div>
+      <nav class="mobile-views" aria-label="切换页面">
+        <button type="button" data-view-target="chat" aria-current="page">对话</button>
+        <button type="button" data-view-target="schedules">定时任务</button>
+      </nav>
+      <div class="sidebar-content" data-view="chat">
+        <p id="mode-caption" class="mode-caption"></p>
+        <div id="project-panel" class="project-panel" hidden>
+          <div class="project-panel-heading"><label for="project-selector">我的项目</label><button type="button" data-create-project aria-label="创建项目" title="创建项目">+</button></div>
+          <select id="project-selector" aria-label="当前项目"></select>
+          <p>分组仅保存在此浏览器</p>
+        </div>
+        <button class="new-chat-button" id="new-chat" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>新建对话</span><kbd>Ctrl K</kbd>
+        </button>
+        <button class="sidebar-nav-button" type="button" data-view-target="schedules" aria-label="定时任务" title="定时任务">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg>
+          <span>定时任务</span>
+        </button>
+        <label class="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg><input id="conversation-search" type="search" placeholder="搜索对话" autocomplete="off" /></label>
+        <div class="history-heading">最近对话</div>
+        <div class="conversation-list" id="conversation-list" role="list"></div>
+        <div class="sidebar-footer">
+          <div class="profile-avatar">AX</div><div class="profile-copy"><strong>Axiom</strong><span>实验工作台</span></div>
+          <button class="icon-button profile-menu" type="button" aria-label="更多设置" title="更多设置"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+        </div>
+      </div>
+      <div class="sidebar-content" data-view="schedules" hidden>
+        <p class="mode-caption">定时任务</p>
+        <button class="new-chat-button" id="new-schedule" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>新建定时任务</span>
+        </button>
+        <button class="sidebar-nav-button" type="button" data-view-target="chat" aria-label="返回对话" title="返回对话">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.8A2.8 2.8 0 0 1 6.8 3h10.4A2.8 2.8 0 0 1 20 5.8v7.4a2.8 2.8 0 0 1-2.8 2.8H10l-5.1 4v-4.5A2.8 2.8 0 0 1 4 13.4z"/></svg>
+          <span>返回对话</span>
+        </button>
+        <label class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>
+          <input id="schedule-search" type="search" placeholder="搜索任务" aria-label="搜索定时任务" autocomplete="off" />
+        </label>
+        <div class="history-heading">我的定时任务</div>
+        <div class="conversation-list" id="schedule-list" aria-label="已保存的任务" role="group"></div>
+      </div>
+      <div class="sidebar-account-bar" id="account-menu-wrap">
+        <div class="account-menu" id="account-menu" role="menu" aria-label="账号菜单" hidden>
+          <div class="account-menu-header">
+            <span class="account-menu-avatar" data-user-initials>TP</span>
+            <div class="account-menu-user">
+              <strong id="account-menu-username"></strong>
+              <span>Axiom 工作台</span>
+            </div>
+          </div>
+          <div class="account-menu-divider" role="separator"></div>
+          <button class="account-menu-item" type="button" role="menuitem" data-account-action="个性化">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="9.2" cy="10.2" r=".8" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.2" r=".8" fill="currentColor" stroke="none"/><path d="M8.8 14.2a4.2 4.2 0 0 0 6.4 0"/></svg>
+            <span>个性化</span>
+          </button>
+          <button class="account-menu-item" type="button" role="menuitem" data-account-action="个人资料">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="9.6" r="2.7"/><path d="M7.2 18.2a5.5 5.5 0 0 1 9.6 0"/></svg>
+            <span>个人资料</span>
+          </button>
+          <button class="account-menu-item" type="button" role="menuitem" data-account-action="模型配置">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>模型配置</span>
+            <kbd>Ctrl+,</kbd>
+          </button>
+          <div class="account-menu-divider" role="separator"></div>
+          <button class="account-menu-item" type="button" role="menuitem" data-account-action="帮助">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.4"/><path d="m6.2 6.2 3.3 3.3M14.5 14.5l3.3 3.3M17.8 6.2l-3.3 3.3M9.5 14.5l-3.3 3.3"/></svg>
+            <span>帮助</span>
+            <svg class="menu-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+          <button class="account-menu-item" id="session-link" type="button" role="menuitem">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+            <span id="logout-label">退出</span>
+          </button>
+        </div>
+        <button class="account-trigger" id="assistant-profile" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="account-menu" aria-label="账号菜单" title="账号菜单">
+          <span class="assistant-avatar-badge" data-user-initials>TP</span>
+          <span id="session-username"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="mobile-menu" type="button" aria-label="打开侧栏" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <button class="icon-button desktop-sidebar-toggle" id="expand-sidebar" type="button" aria-label="展开侧栏" aria-controls="sidebar" title="展开侧栏"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+        <div class="conversation-title-wrap" data-view="chat"><span class="chat-breadcrumb">AI 工作台 <span>/</span></span>
+          <svg class="title-folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h4l2 2h6a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M4 9h16"/></svg>
+          <div><div class="conversation-title" id="conversation-title">新对话</div></div>
+        </div>
+        <div class="topbar-actions" data-view="chat"><button class="mode-switch compact" type="button" data-mode-switch>项目空间 ↗</button>
+          <button class="icon-button temporary-chat-button" id="temporary-chat-button" type="button" aria-pressed="false" aria-label="临时对话" title="开启临时对话">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <g class="incognito-outline">
+                <path d="M6.8 11.2 8 5.5a1.8 1.8 0 0 1 1.76-1.45h4.48A1.8 1.8 0 0 1 16 5.5l1.2 5.7"/>
+                <path d="M3.5 12.3Q12 9.1 20.5 12.3"/>
+                <circle cx="7.8" cy="16.7" r="3.1"/>
+                <circle cx="16.2" cy="16.7" r="3.1"/>
+                <path d="M10.9 16.7h2.2"/>
+              </g>
+              <g class="incognito-filled">
+                <path class="incognito-solid" d="M6.6 11.3 8 5.4a1.8 1.8 0 0 1 1.76-1.4h4.48A1.8 1.8 0 0 1 16 5.4l1.4 5.9Q12 9.8 6.6 11.3Z"/>
+                <path d="M3.5 12.3Q12 9.1 20.5 12.3"/>
+                <circle class="incognito-solid" cx="7.8" cy="16.7" r="3.1"/>
+                <circle class="incognito-solid" cx="16.2" cy="16.7" r="3.1"/>
+                <path d="M10.9 16.7h2.2"/>
+              </g>
+            </svg>
+          </button>
+          <button class="icon-button conversation-panel-button" id="conversation-panel-button" type="button" aria-label="会话面板" title="会话面板" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="4"/>
+              <path d="M15.8 8.5v7"/>
+            </svg>
+          </button>
+          <button class="icon-button" type="button" aria-label="更多选项" title="更多选项"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+        </div>
+        <div class="conversation-title-wrap" data-view="schedules" hidden>
+          <span class="chat-breadcrumb">定时任务 /</span>
+          <div class="conversation-title" id="schedule-title">新建定时任务</div>
+        </div>
+      </header>
+
+      <div class="content-view active-view" id="chat-view" data-view="chat">
+      <section class="chat-scroll" id="chat-scroll" aria-live="polite">
+        <div class="welcome-screen" id="welcome-screen">
+          <div class="welcome-content">
+            <p class="welcome-eyebrow" id="welcome-eyebrow">AXIOM · CHAT</p>
+            <h1>准备对话</h1>
+            <p class="welcome-description" id="welcome-description"></p>
+            <p class="temporary-chat-notice" id="temporary-chat-notice" hidden>此聊天可使用记忆、插件和自定义指令，但不会显示在你的历史记录中</p>
+            <button id="project-empty-action" class="create-project-primary" data-create-project type="button" hidden>创建第一个项目</button>
+            <div id="welcome-composer-slot"></div>
+            <div class="suggestion-grid" aria-label="任务建议">
+              <button class="suggestion-card" type="button" data-prompt="检查当前 Python 解释器、已安装依赖及可用设备。"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg><span>检查当前 Python 环境与训练依赖</span></button>
+              <button class="suggestion-card" type="button" data-prompt="请根据我提供的日志分析训练失败的原因。"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v7a4 4 0 0 1-8 0V8ZM9 8V5h6v3M3 9h5m8 0h5M3 14h5m8 0h5M5 20l3-3m8 0 3 3M12 9v10"/></svg><span>根据错误日志，分析训练失败原因</span></button>
+              <button class="suggestion-card" type="button" data-prompt="帮我分析实验结果，对比训练和验证指标。"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 14l4-5 4 3 6-8"/></svg><span>整理实验结果，对比训练与验证指标</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="messages" id="messages"></div>
+      </section>
+
+      <div class="composer-area">
+        <form class="composer" id="chat-form">
+          <div class="attachment-list" id="attachment-list" aria-label="待发送的附件" aria-live="polite" hidden></div>
+          <input id="attachment-input" type="file" multiple hidden />
+          <textarea id="message-input" rows="1" maxlength="10000" placeholder="描述你的实验任务，或粘贴错误日志…" aria-label="消息内容"></textarea>
+          <div class="composer-toolbar">
+            <div class="composer-hint"><button class="icon-button attachment-button" id="attachment-button" type="button" aria-label="上传附件" title="上传文件 · 也可在输入框粘贴或拖入文件 · 每个文件最大 50 MB"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><span id="composer-status" role="status">等待你的问题</span></div>
+            <div class="composer-actions">
+              <div class="model-picker" id="model-picker">
+                <button class="model-select-trigger" id="model-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="model-select-menu" aria-label="选择模型" title="选择模型">
+                  <span class="model-select-label" id="model-select-label">GPT-4o</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="model-select-menu" id="model-select-menu" role="listbox" aria-label="可选模型" hidden></div>
+              </div>
+              <button class="send-button" id="send-button" type="submit" aria-label="发送消息" title="发送消息"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+            </div>
+          </div>
+        </form>
+      </div>
+      </div>
+
+      <section class="content-view" id="schedules-view" data-view="schedules" aria-labelledby="schedule-title" hidden>
+        <div class="schedule-scroll">
+          <div id="schedule-welcome">
+            <p class="welcome-eyebrow">AXIOM · SCHEDULE</p>
+            <h1>想定时做什么？</h1>
+            <p class="welcome-description">选择一个模板，或直接在下方填写任务。</p>
+            <div class="schedule-templates" aria-label="任务模板" role="group">
+              <button type="button" data-time="09:00" data-repeat="daily" data-prompt="检查默认工作区的 Python 解释器和已安装依赖。">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg>
+                每日环境检查<span>每天 09:00</span>
+              </button>
+              <button type="button" data-time="08:30" data-repeat="mon" data-prompt="汇总上周实验运行记录并生成训练结果摘要。">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v17h17M8 15l4-5 4 3 5-7"/></svg>
+                周训练报告<span>每周一 08:30</span>
+              </button>
+              <button type="button" data-time="23:30" data-repeat="daily" data-prompt="使用 nightly 配置启动训练，完成后发送运行通知。">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>
+                夜间模型训练<span>每天 23:30</span>
+              </button>
+            </div>
+          </div>
+          <div id="schedule-detail" hidden>
+            <div class="schedule-bubble" id="schedule-content"></div>
+            <div class="schedule-summary">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/></svg>
+              <span id="schedule-when"></span>
+              <button type="button" id="toggle-schedule">暂停计划</button>
+              <button type="button" id="delete-schedule">删除</button>
+            </div>
+          </div>
+        </div>
+        <div class="composer-area">
+          <form class="composer" id="schedule-form">
+            <label for="schedule-input" id="schedule-label">任务内容</label>
+            <textarea id="schedule-input" name="content" required rows="2" maxlength="10000" placeholder="例如，汇总当天的实验日志，列出异常和待办事项"></textarea>
+            <div class="composer-toolbar">
+              <div class="schedule-settings">
+                <label>重复
+                  <select name="repeat" id="schedule-repeat">
+                    <option value="daily">每天</option>
+                    <option value="weekdays">工作日</option>
+                    <option value="mon">每周一</option>
+                    <option value="tue">每周二</option>
+                    <option value="wed">每周三</option>
+                    <option value="thu">每周四</option>
+                    <option value="fri">每周五</option>
+                    <option value="sat">每周六</option>
+                    <option value="sun">每周日</option>
+                  </select>
+                </label>
+                <label>时间<input type="time" name="time" id="schedule-time" required value="09:00" /></label>
+              </div>
+              <div class="composer-actions">
+                <div class="model-picker" id="schedule-model-picker">
+                  <button class="model-select-trigger" id="schedule-model-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="schedule-model-menu" aria-label="选择模型" title="选择模型">
+                    <span class="model-select-label" id="schedule-model-label">GPT-4o</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div class="model-select-menu" id="schedule-model-menu" role="listbox" aria-label="定时任务可选模型" hidden></div>
+                </div>
+                <button class="send-button" id="save-schedule" type="submit" title="保存任务" aria-label="保存任务">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+          <p class="disclaimer">任务仅保存在当前浏览器，暂不自动执行。</p>
+        </div>
+      </section>
+    </main>
+
+    <section class="split-pane" id="split-pane" aria-label="右侧工作面板" hidden>
+      <header class="split-pane-header">
+        <div class="split-pane-tabs" id="split-pane-tabs" role="tablist" aria-label="面板标签页"></div>
+        <div class="split-pane-controls">
+          <button class="split-pane-control" id="split-pane-expand" type="button" aria-pressed="false" aria-label="全屏展开" title="全屏展开">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5H18.5V9.5M9.5 18.5H5.5V14.5"/></svg>
+          </button>
+          <button class="split-pane-control is-active" id="split-pane-close" type="button" aria-label="关闭右侧面板" title="关闭右侧面板">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><path d="M15.8 8.5v7"/></svg>
+          </button>
+        </div>
+      </header>
+      <div class="split-pane-body" id="split-pane-body"></div>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-heading">
+    <div class="settings-shell">
+      <aside class="settings-sidebar" aria-label="设置分类">
+        <h2 class="settings-sidebar-title" id="settings-heading">模型配置</h2>
+        <nav class="settings-nav">
+          <button class="settings-nav-item active" type="button" data-settings-section="all" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg>
+            <span>全部模型配置</span>
+          </button>
+          <button class="settings-nav-item" type="button" data-settings-section="text">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6.5h14M5 12h10M5 17.5h14"/></svg>
+            <span>文本模型配置区</span>
+          </button>
+          <button class="settings-nav-item" type="button" data-settings-section="video">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="13.5" height="13" rx="2.5"/><path d="m16.5 10 4.5-2.6v9.2L16.5 14"/></svg>
+            <span>视频模型配置区</span>
+          </button>
+        </nav>
+      </aside>
+      <div class="settings-main">
+        <header class="settings-header">
+          <p>分别管理文本模型与视频模型接口参数，启用的文本模型会自动同步到会话与定时任务选择器。</p>
+          <button class="settings-close" id="settings-close" type="button" aria-label="关闭设置" title="关闭">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="settings-body" id="settings-body"></div>
+        <footer class="settings-footer">
+          <span class="settings-footer-hint">配置保存在当前浏览器本地存储中</span>
+          <div class="settings-footer-actions">
+            <button class="settings-btn-secondary" id="settings-reset-models" type="button">恢复默认</button>
+            <button class="settings-btn-primary" id="settings-done" type="button">完成</button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="project-dialog" class="project-dialog" aria-labelledby="project-dialog-heading">
+    <form id="project-form">
+      <p class="welcome-eyebrow">A NEW WORKSPACE</p>
+      <h2 id="project-dialog-heading">给研究一个空间</h2>
+      <p>为同一个研究方向整理对话。项目分组仅保存在当前浏览器，暂不关联后端记忆或文件权限。</p>
+      <label for="project-name">项目名称</label>
+      <input id="project-name" name="project_name" maxlength="60" required autocomplete="off" placeholder="例如：小样本图像分类" />
+      <div class="project-dialog-actions"><button id="cancel-project" type="button">取消</button><button type="submit">创建项目</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="/src/workspace-session.js"></script>
+</body>
+</html>

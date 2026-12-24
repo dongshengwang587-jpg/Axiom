@@ -1,0 +1,14 @@
+.tool-activity { margin: 10px 0 16px 44px; width: fit-content; max-width: calc(100% - 44px); }
+.tool-activity-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: fit-content; max-width: 100%; padding: 3px 0; margin: 0 0 5px; border: 0; background: transparent; color: #778393; font: inherit; font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer; }
+.tool-activity-heading:hover { color: #344154; }
+.tool-activity-heading:focus-visible { outline: 2px solid #6598df; outline-offset: 3px; border-radius: 3px; }
+.tool-activity-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; list-style: none; padding: 0; margin: 0; }
+.tool-activity-list[hidden] { display: none; }
+.tool-activity-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; box-sizing: border-box; width: fit-content; max-width: 100%; padding: 4px 8px; margin: 0; border: 1px solid #e0e6ed; border-radius: 6px; background: #f8fafc; color: #344154; font-size: 12px; line-height: 1.4; }
+.tool-activity-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.tool-activity-status { font-weight: 600; color: #62718a; white-space: nowrap; }
+.tool-activity-duration, .tool-activity-arrow, .tool-activity-summary { color: #7b8797; font-size: 11px; white-space: nowrap; }
+.tool-activity .succeeded .tool-activity-status { color: #19724d; }
+.tool-activity .failed .tool-activity-status, .tool-activity .failed-count { color: #b33b39; }
+.tool-activity .running .tool-activity-status, .tool-activity .waiting_approval .tool-activity-status { color: #2f68bb; }
+@media (max-width: 680px) { .tool-activity { margin-left: 0; max-width: 100%; } }

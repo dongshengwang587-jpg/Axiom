@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f8f7f3" />
+  <title>登录 · TrainPilot</title>
+  <link rel="stylesheet" href="./src/login.css" />
+</head>
+<body>
+  <main class="login-page">
+    <canvas id="thought-network" aria-hidden="true"></canvas>
+
+    <section class="login-box" aria-labelledby="login-title">
+      <h1 id="login-title">欢迎回来</h1>
+      <p class="login-caption">登录你的 TrainPilot 科研工作台</p>
+
+      <form id="login-form" method="post" action="/auth/v1/login" novalidate>
+        <div class="field">
+          <div class="label-row">
+            <label for="username">用户名</label>
+          </div>
+          <div class="input-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg>
+            <input type="text" id="username" name="username" aria-describedby="username-error" placeholder="请输入用户名或邮箱" required autocomplete="username" autocapitalize="none" spellcheck="false" />
+          </div>
+          <p id="username-error" class="field-error" role="alert"></p>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="password">密码</label>
+            <span id="password-hint" hidden>12 至 256 个字符</span>
+          </div>
+          <div class="input-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3"/></svg>
+            <input type="password" id="password" name="password" required aria-describedby="password-error" placeholder="请输入密码" autocomplete="current-password" />
+            <button type="button" id="toggle-password" class="password-toggle" aria-label="显示密码" aria-controls="password" title="显示密码">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+            </button>
+          </div>
+          <p id="password-error" class="field-error" role="alert"></p>
+        </div>
+
+        <div class="field" id="confirm-field" hidden>
+          <div class="label-row"><label for="confirm-password">确认密码</label></div>
+          <div class="input-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3M9 15l2 2 4-4"/></svg>
+            <input type="password" id="confirm-password" required disabled aria-describedby="confirm-password-error" placeholder="请再次输入密码" autocomplete="new-password" />
+            <button type="button" class="password-toggle" aria-label="显示确认密码" aria-controls="confirm-password" title="显示确认密码">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/></svg>
+            </button>
+          </div>
+          <p id="confirm-password-error" class="field-error" role="alert"></p>
+        </div>
+
+        <button class="login-submit" type="submit">
+          <span>登录</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+        </button>
+        <p id="login-status" class="field-error" role="status"></p>
+      </form>
+      <div class="auth-switch">
+        <span id="switch-prompt">还没有账号？</span>
+        <button type="button" id="switch-mode" aria-controls="login-form">立即注册</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./src/login.js"></script>
+  <script type="module" src="./src/thought-network.js"></script>
+</body>
+</html>

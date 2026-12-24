@@ -1,0 +1,46 @@
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+venv/
+.conda/
+build/
+dist/
+
+# IDE
+.idea/
+.vscode/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Database
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Logs & runtime data
+*.log
+logs/
+.arain_pilot/
+.train_pilot/
+
+# Training outputs
+**/runs/
+*.npz
+*.jsonl
+!tests/evals/*.jsonl
+
+# OS
+.DS_Store
+Thumbs.db

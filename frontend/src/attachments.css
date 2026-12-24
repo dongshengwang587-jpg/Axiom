@@ -1,0 +1,22 @@
+.attachment-button { width: 32px; height: 32px; color: #24292f; border-radius: 50%; flex: 0 0 auto; }
+.attachment-button svg { width: 22px; height: 22px; stroke-width: 1.8; }
+.attachment-button:focus-visible, .attachment-remove:focus-visible, .attachment-retry:focus-visible { outline: 2px solid #6da78e; outline-offset: 2px; }
+.attachment-button:disabled, .attachment-remove:disabled, .attachment-retry:disabled { opacity: .4; cursor: not-allowed; }
+.attachment-list { display: flex; gap: 8px; flex-wrap: wrap; max-height: 185px; overflow: auto; padding: 2px 0 10px; }
+.attachment-card { display: flex; align-items: center; gap: 9px; width: 260px; max-width: 100%; padding: 10px; border: 1px solid #e3e7eb; border-radius: 10px; background: #f8fafb; }
+.attachment-file-icon { display: grid; place-items: center; width: 30px; height: 34px; flex: 0 0 auto; border-radius: 6px; color: #627487; background: #eaf0f4; font-size: 21px; }
+.attachment-info { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+.attachment-info strong { font-size: 12px; font-weight: 500; color: #354251; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-info span { font-size: 11px; color: #85909c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-ready .attachment-info span { color: #529377; }
+.attachment-failed { border-color: #e9c4c1; background: #fffafa; }
+.attachment-failed .attachment-info span { color: #bd5650; }
+.attachment-remove, .attachment-retry { border: 0; background: transparent; color: #7d8995; padding: 3px; flex: 0 0 auto; }
+.attachment-remove { font-size: 20px; line-height: 1; }
+.attachment-remove:hover { color: #bd5650; }
+.attachment-retry { font-size: 11px; color: #536d8f; }
+.composer.dragging-files { border-color: #69a78a; background: #f6fbf8; box-shadow: 0 0 0 3px #6ba78b25; }
+.message-attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.user-message .message-attachments { justify-content: flex-end; }
+.message-attachment { max-width: 100%; overflow-wrap: anywhere; padding: 8px 10px; border: 1px solid #e3e7eb; border-radius: 9px; background: #f8fafb; color: #556271; font-size: 12px; }
+@media (max-width: 680px) { .attachment-card { width: 100%; } }

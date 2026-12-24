@@ -1,5 +1,8 @@
+# IDE
+.idea/
+.vscode/
 
-# Python
+# Python / Backend
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -11,9 +14,10 @@ venv/
 build/
 dist/
 
-# IDE
-.idea/
-.vscode/
+# Node / Frontend
+node_modules/
+.vite/
+npm-debug.log*
 
 # Secrets
 .env
@@ -39,7 +43,7 @@ logs/
 **/runs/
 *.npz
 *.jsonl
-!tests/evals/*.jsonl
+!backend/tests/evals/*.jsonl
 
 # OS
 .DS_Store
